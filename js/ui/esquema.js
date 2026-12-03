@@ -97,8 +97,8 @@ const ESQ = (() => {
       BOB(xw, yt, yb, -1, "cima"); ROT(xw - 26, yt + 50, `T_${s.nome}`, [nEsp(1 + i) || relN(R.Nk[i]), pinos(s)].filter(Boolean), "end");
       DH(yt, xw, xd + 40); ROT(xd - 10, yt - 34, `D_${s.nome}`, `Vrrm ≥ ${f(R.out[i].VrrmMin, 0)} V`);
       W(xd + 40, yt, xo, yt); DOT(xc, yt); CV(xc, yt, yb, true); ROT(xc + 18, (yt + yb) / 2 - 8, `C_${s.nome}`, [`${f(R.out[i].C, 0)} µF`, `ESR ≤ ${f(R.out[i].ESR, 0)} mΩ`]);
-      W(xw, yb, xo, yb); DOT(xc, yb); TERRA(xc + 40, yb); DOT(xc + 40, yb);
-      TERM(xo + 4, yt, "VCC" + (i + 1)); TERM(xo + 4, yb, "GND" + (i + 1));
+      W(xw, yb, xc + 40, yb); DOT(xc, yb); TERRA(xc + 40, yb, "GND" + (i + 1));
+      TERM(xo + 4, yt, "VCC" + (i + 1));
       CAIXA(xo + 60, yt + 36, `Saída ${i + 1} (${s.nome})`, `${f(s.V, 1)} V @ ${f(s.I * 1000, 0)} mA`);
     });
     const Wt = X0 + 540, Ht = Math.max(530, 40 + so.length * HB + 20);
