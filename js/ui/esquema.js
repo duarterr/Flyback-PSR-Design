@@ -54,8 +54,10 @@ const ESQ = (() => {
     CV(xIn, yT, yB, true); ROT(xIn - 12, (yT + yB) / 2 - 18, "C_IN", null, "end");
     W(xIn, yB, xCl, yB); DOT(xIn, yB); TERRA(xIn, yB, "GNDP");
     // partida
-    RV(xRst, yT, yV); ROT(xRst + 14, (yT + yV) / 2 - 4, "R_START", valR(R.Rst)); DOT(xRst, yV);
-    CAIXA(xAux - 20, yT + 70, `Saída aux. (${a.nome})`, `VDD ${f(R.VDD, 1)} V · CI`);
+    RV(xRst, yT, yV); ROT(xRst - 14, (yT + yV) / 2 - 22, "R_START", valR(R.Rst), "end"); DOT(xRst, yV);
+    // rede VCCA no pino VDD do CI (ramo vertical com o nome) e a caixa da saída auxiliar acima
+    const xA = xIc - 34; DOT(xA, yV); L(xA, yV, xA, yV - 34); L(xA - 10, yV - 34, xA + 10, yV - 34, NOME, 1.8); T(xA, yV - 41, "VCCA", { c: NOME, b: true, a: "middle" });
+    CAIXA(xA - 78, yV - 112, `Saída aux. (${a.nome})`, `VDD ${f(R.VDD, 1)} V · CI`);
     // auxiliar, diodo e divisor do FB
     BOB(xAux, yF + 10, yB - 20, -1, "cima"); W(xAux, yF + 10, xAux, yF); W(xAux, yB - 20, xAux, yB); DOT(xAux, yB);
     ROT(xAux + 14, yF + 66, a.nome, [nEsp(esp ? esp.length - 1 : 0) || relN(R.Na), pinos(a)].filter(Boolean));

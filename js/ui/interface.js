@@ -506,7 +506,8 @@
     const o = S.otim, V1 = S.saidas[0].V + S.saidas[0].Vf;
     const cisC = S.ciLib.filter((c) => o.cis.includes(c.nome)), tvsC = S.tvsLib.filter((t) => o.tvs.includes(t.nome)).sort((a, b) => a.Vrwm - b.Vrwm);
     if (!cisC.length || !tvsC.length) return false;
-    const fsMin = (o.fsMin || 0) * 1e3, n1Top = tvsC[tvsC.length - 1].Vrwm / S.par.kvrwm / V1;
+    const fsMin = (o.fsMin || 0) * 1e3, n1Top = Math.min(tvsC[tvsC.length - 1].Vrwm / Math.max(S.par.kvrwm, 0.1) / Math.max(V1, 0.5), 30);
+    if (!isFinite(n1Top)) return false;
     let a = { n1: Infinity, N1: -Infinity, lp: Infinity, Lp: -Infinity };
     for (let N1 = 1; N1 <= n1Top + 1e-9; N1 += 0.1) {
       const tv = tvsC.find((t) => t.Vrwm >= S.par.kvrwm * N1 * V1); if (!tv) continue;
@@ -530,7 +531,7 @@
   }
   let _laT = null;
   const limitesAutoDep = () => { clearTimeout(_laT); _laT = setTimeout(() => { limitesAuto(); salvarLocal(); atualizarSug(); }, 250); };
-  function faixa(f) { const v = []; if (!(f.passo > 0)) return [f.min]; for (let x = f.min; x <= f.max + 1e-9; x += f.passo) v.push(+x.toFixed(6)); return v; }
+  function faixa(f) { const v = []; if (!(f.passo > 0) || !isFinite(f.min) || !isFinite(f.max)) return [f.min]; const p = Math.max(f.passo, (f.max - f.min) / 400); for (let x = f.min; x <= f.max + 1e-9; x += p) v.push(+x.toFixed(6)); return v; }
   // valores comerciais: Rcs E24 abaixo, R_FB E96, R_start E24, Cout E6 acima do mínimo da tecnologia (ESR = τ/C)
   function arredondados(Rb) {
     return { Rcs: rnd(serie(E24, Rb.RcsSug, "abaixo")), Rhi: rnd(serie(E96, Rb.RhiSug)), Rst: rnd(serie(E24, Rb.RstSug)),
@@ -844,20 +845,33 @@ ferramentas/empacotar.py  gera dist/ com um HTML único</pre>`],
   function renderTudo() { renderEsq(); renderDir(true); renderTabelas(); renderVisivel(); }
 
   // ---------- início ----------
+  // erro visível na tela (em vez de página em branco), com saída para o projeto padrão
+  function mostrarErro(onde, e) {
+    console.error(onde, e);
+    let b = $("#erroBar");
+    if (!b) { b = h("div", { id: "erroBar", class: "aviso grande", style: "margin:10px 18px" }); document.body.insertBefore(b, document.querySelector(".pane")); }
+    b.innerHTML = "";
+    b.append(h("b", {}, "Erro ao montar a página (" + onde + "): "), String((e && e.message) || e), h("br"),
+      h("span", { class: "small" }, "O projeto salvo no navegador pode estar incompatível com esta versão. "),
+      h("button", { class: "mini", onclick: () => baixar("projeto_salvo.flyback.json", JSON.stringify(S, null, 1)) }, "baixar o projeto salvo"), " ",
+      h("button", { class: "mini", onclick: () => { if (!confirm("Descartar o projeto salvo no navegador e abrir o padrão?")) return; try { localStorage.removeItem(CHAVE); sessionStorage.clear(); } catch {} location.reload(); } }, "abrir o projeto padrão"));
+  }
+  const passo = (onde, fn) => { try { fn(); } catch (e) { mostrarErro(onde, e); } };
+  window.addEventListener("error", (ev) => { if (ev.error) mostrarErro("script", ev.error); });
   window.addEventListener("DOMContentLoaded", () => {
-    applyTheme();
-    const topo = () => document.documentElement.style.setProperty("--topo", document.querySelector(".topbar").offsetHeight + "px");
-    topo(); window.addEventListener("resize", topo);
-    renderCab();
-    calcular();
-    renderTudo();
-    renderRelatorio();
-    renderAjuda();
-    renderSobre();
-    let aba = "proj"; try { aba = sessionStorage.getItem("aba") || "proj"; } catch {}
-    abrirAba(aba);
-    conectar();
     window.FLYUI = { get S() { return S; }, get R() { return R; }, get OT() { return OT; }, otimizarTudo, mudou, selecionar, saida, get SAI() { return SAI; } };
+    passo("tema", () => { applyTheme(); const topo = () => document.documentElement.style.setProperty("--topo", document.querySelector(".topbar").offsetHeight + "px"); topo(); window.addEventListener("resize", topo); });
+    passo("MagAPI", conectar);
+    passo("cabeçalho", renderCab);
+    passo("cálculo", calcular);
+    passo("coluna de entradas", renderEsq);
+    passo("projeto", () => renderDir(true));
+    passo("tabelas", renderTabelas);
+    passo("relatório", renderRelatorio);
+    passo("ajuda", renderAjuda);
+    passo("sobre", renderSobre);
+    let aba = "proj"; try { aba = sessionStorage.getItem("aba") || "proj"; } catch {}
+    passo("aba " + aba, () => abrirAba(aba));
   });
 })();
 
