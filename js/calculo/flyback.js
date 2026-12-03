@@ -228,6 +228,18 @@ const FLY = (() => {
       opt: { tolS: m.tol, tolA: m.tol, awgMin: m.awgMin, awgMax: m.awgMax, npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
+      ...(extra.mag ? restringir(extra.mag, wind) : {}),
+    };
+  }
+  // restringe a busca do otimizador de magnéticos ao magnético escolhido (núcleo, material, arranjo e fios),
+  // para que ele reencontre o mesmo projeto e dê o relatório de produção
+  function restringir(mg, wind) {
+    const mag = mg.magnetico || {}, fios = mag.fios || [];
+    const tipo = { round: "E", litz: "L", tiw: "T", foil: "F" };
+    fios.forEach((f, i) => { if (wind[i] && tipo[f.tipo]) wind[i].allow = { [tipo[f.tipo]]: 1 }; });
+    return {
+      coreSel: mag.nucleo ? [mag.nucleo] : undefined, matSel: mag.material ? [mag.material] : undefined,
+      customArr: (mag.arranjo || "").split("·").map((t) => t.trim()).filter(Boolean).join(" "),
     };
   }
 

@@ -12,7 +12,7 @@ Abra `index.html` direto do disco; não precisa de servidor. A MagAPI roda na p�
 4. **Resumo**: tudo sobre o projeto de saída (manual ou ótimo selecionado), com o esquema elétrico e os valores do projeto (também no relatório).
 5. **Gráficos** e **Relatório**: do projeto de saída.
 6. **Tabelas**: bibliotecas de CIs (uma linha por CI) e TVS do projeto.
-7. **Salvar** grava o projeto (`.flyback.json`); o botão "JSON magnético" do card Projeto manual exporta o JSON para abrir no otimizador de magnéticos.
+7. **Salvar** grava o projeto (`.flyback.json`). "Abrir no otimizador de magnéticos" (Projeto manual, resultado ótimo e Resumo) abre o otimizador com `#carregar` e envia as entradas e o magnético escolhido (mensagem "carregar" da MagAPI); o relatório de produção sai de lá.
 
 ## Bibliotecas
 

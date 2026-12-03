@@ -812,6 +812,18 @@ const FLY = (() => {
       opt: { tolS: m.tol, tolA: m.tol, awgMin: m.awgMin, awgMax: m.awgMax, npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
+      ...(extra.mag ? restringir(extra.mag, wind) : {}),
+    };
+  }
+  // restringe a busca do otimizador de magnéticos ao magnético escolhido (núcleo, material, arranjo e fios),
+  // para que ele reencontre o mesmo projeto e dê o relatório de produção
+  function restringir(mg, wind) {
+    const mag = mg.magnetico || {}, fios = mag.fios || [];
+    const tipo = { round: "E", litz: "L", tiw: "T", foil: "F" };
+    fios.forEach((f, i) => { if (wind[i] && tipo[f.tipo]) wind[i].allow = { [tipo[f.tipo]]: 1 }; });
+    return {
+      coreSel: mag.nucleo ? [mag.nucleo] : undefined, matSel: mag.material ? [mag.material] : undefined,
+      customArr: (mag.arranjo || "").split("·").map((t) => t.trim()).filter(Boolean).join(" "),
     };
   }
 
@@ -1689,10 +1701,20 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
 
   // ---------- recálculo ----------
   // reconstruir = refaz também a coluna de entradas (mudança de estrutura ou de valores vindos de fora dela)
+  // Um campo alterado dispara "change" ao perder o foco, ou seja, no mousedown de um botão.
+  // Refazer a tela nesse instante troca o botão por outro e o clique se perde; por isso,
+  // com o botão do mouse pressionado, o redesenho espera o clique terminar.
+  let _pressionado = false, _pendente = null;
+  document.addEventListener("pointerdown", () => (_pressionado = true), true);
+  document.addEventListener("pointerup", () => setTimeout(() => { _pressionado = false; if (_pendente) { const r = _pendente.r; _pendente = null; redesenhar(r); } }, 60), true);
+  function redesenhar(reconstruir) {
+    if (reconstruir) renderTudo(); else { renderDir(); atualizarSug(); renderVisivel(); }
+  }
   function mudou(reconstruir) {
     salvarLocal();
     calcular();
-    if (reconstruir) renderTudo(); else { renderDir(); atualizarSug(); renderVisivel(); }
+    if (_pressionado) { _pendente = { r: !!reconstruir || !!(_pendente && _pendente.r) }; return; }
+    redesenhar(reconstruir);
   }
   function calcular() {
     if (!S.ciLib.some((c) => c.nome === S.ci)) S.ci = S.ciLib[0].nome;
@@ -2016,6 +2038,39 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     } catch (e) { magMsg = "Erro: " + e.message; S.manual.magFalha = "erro na MagAPI"; mudou(); }
   }
 
+  // ---------- abrir no otimizador de magnéticos (relatório de produção) ----------
+  // Baixa as entradas do otimizador com as espiras do projeto e, havendo magnético escolhido,
+  // restritas ao núcleo, material, arranjo e fios dele; abre o otimizador numa aba nova.
+  function abrirNoOtimizador(Sx, Rx, nome) {
+    if (!Rx) return;
+    const mg = Sx.manual.mag;
+    const ent = FLY.entradasMag(Sx, Rx, { espiras: true, mag: mg || null });
+    ent.info = { ...ent.info, nome: nome || ent.info.nome };
+    const magnetico = mg ? mg.magnetico : undefined;
+    // arquivo de reserva (Abrir do otimizador aceita entradas + magnetico)
+    const reserva = () => { baixar(nomeArq(nome || S.proj.nome) + "_magnetico.json", JSON.stringify({ ...ent, ...(magnetico ? { magnetico } : {}) }, null, 1)); };
+    // a página do otimizador avisa que está pronta (magapi_pronto) e recebe o projeto (carregar)
+    const url = S.mag.url.replace(/#.*$/, "") + "#carregar";
+    const w = window.open(url, "_blank");
+    if (!w) { reserva(); status("O navegador bloqueou a janela nova. Baixei o arquivo: no otimizador, Abrir → este arquivo.", 10000); return; }
+    const id = "c" + Date.now();
+    let enviado = false;
+    const fim = (t, ms = 8000) => { removeEventListener("message", ouvir); clearTimeout(tempo); status(t, ms); };
+    const ouvir = (e) => {
+      if (e.source !== w || !e.data || typeof e.data !== "object") return;
+      if (e.data.magapi_pronto && !enviado) { enviado = true; w.postMessage({ magapi: "carregar", id, entradas: ent, magnetico }, "*"); return; }
+      if (e.data.magapi_resposta === id) {
+        const r = e.data;
+        if (!r.ok) fim("O otimizador não abriu o projeto: " + (r.erro || "erro desconhecido"), 12000);
+        else if (magnetico && r.projeto && r.projeto.viavel === false) fim("Projeto aberto no otimizador, mas ele aponta limites não atendidos: " + (r.projeto.motivos || []).join("; "), 12000);
+        else fim(magnetico ? "Magnético aberto no otimizador: o relatório de produção está pronto lá." : "Entradas abertas no otimizador (sem magnético escolhido: rode Otimizar lá).");
+      }
+    };
+    addEventListener("message", ouvir);
+    const tempo = setTimeout(() => { removeEventListener("message", ouvir); if (!enviado) { reserva(); status("O otimizador não respondeu. Baixei o arquivo: no otimizador, Abrir → este arquivo.", 10000); } }, 40000);
+    status("Abrindo o otimizador de magnéticos…", 4000);
+  }
+
   // ---------- lado direito: abas Projeto manual / Projeto ótimo ----------
   let SUB = "man";
   try { SUB = sessionStorage.getItem("sub") || "man"; } catch {}
@@ -2034,7 +2089,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       aba("ot", "Projeto ótimo", OT.cand.length ? h("span", { class: "cnt" }, OT.cand.length) : OT.rodando ? h("span", { class: "cnt" }, "…") : OT.diag && OT.diag.pontos ? h("span", { class: "st no" }, "nenhum viável") : null),
       h("span", { class: "sp" }),
       ...(SUB === "man"
-        ? [h("button", { class: "b2", title: "Entradas para o otimizador de magnéticos (espiras do projeto)", onclick: () => R && baixar(nomeArq(S.proj.nome) + ".json", JSON.stringify(FLY.entradasMag(S, R, { espiras: true }), null, 1)) }, "JSON magnético"),
+        ? [h("button", { class: "b2", title: "Baixa as entradas do otimizador de magnéticos (restritas ao magnético escolhido) e abre o otimizador, para o relatório de produção", onclick: () => abrirNoOtimizador(S, R, S.proj.nome) }, "Abrir no otimizador de magnéticos"),
           h("button", { class: "bp", id: "bMag", onclick: otimizarMagManual }, "Otimizar magnético")]
         : [OT.cand.length && !OT.rodando ? h("button", { class: "b2", onclick: csvOt }, "CSV") : null,
           OT.rodando ? null : h("button", { class: "b2", title: "Varre só o flyback, sem a MagAPI (volume pela energia ½·Lp·Ipk²)", onclick: () => otimizarTudo(false) }, "Só flyback"),
@@ -2225,6 +2280,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
         m ? kv([["Magnético", `${m.magnetico.nucleo} ${m.magnetico.material} · ${m.magnetico.N.join(":")}`], ["Arranjo", m.magnetico.arranjo || "—"], ["Fios", m.enrolamentos.map((e) => e.fio).join(" | ")], ["B / gap / ΔT", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm / ${fx(m.dT_C, 0)} °C`]]) : null,
         h("div", { class: "row", style: "justify-content:flex-end;align-self:end" },
           h("button", { class: "b2", onclick: () => abrirAba("res") }, "Abrir resumo"),
+          h("button", { class: "b2", title: "Relatório de produção do magnético", onclick: () => { const sx = saida(); abrirNoOtimizador(sx.S, sx.R, `${S.proj.nome} – ótimo #${OT.cand.indexOf(c) + 1}`); } }, "Abrir no otimizador de magnéticos"),
           h("button", { class: "b2", onclick: () => copiarParaManual(c) }, "Copiar para o projeto manual"))))));
   }
   let otOrd = null;
@@ -2291,6 +2347,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       h("span", { class: "hl" }, `${Rx.ci.nome} · N1 ${fx(Rx.N1, 3)} · Lp ${fx(Rx.x.Lp, 0)} µH · ${Rx.tvs ? Rx.tvs.nome : "—"} · ${M.mag ? M.mag.magnetico.nucleo + " " + M.mag.magnetico.material : "sem magnético"}`),
       h("span", { class: "sp" }),
       sx.man ? null : h("button", { class: "b2", onclick: () => copiarParaManual(SAI) }, "Copiar para o projeto manual"),
+      h("button", { class: "b2", title: "Relatório de produção do magnético", onclick: () => abrirNoOtimizador(Sx, Rx, sx.man ? S.proj.nome : `${S.proj.nome} – ${sx.nome.replace("Projeto ótimo", "ótimo")}`) }, "Abrir no otimizador de magnéticos"),
       h("button", { class: "bp", onclick: () => abrirAba("ident") }, "Relatório"));
     const valores = h("div", { class: "card larga" }, h("h2", {}, "Valores do projeto"),
       h("div", { class: "kv4" }, [["CI", Rx.ci.nome], ["N1 (Np/Ns1)", fx(Rx.N1, 4)], ["Lp", fx(Rx.x.Lp, 0) + " µH"], ["Espiras", Rx.esp ? Rx.esp.join(" : ") : "ideais"], ["TVS", Rx.tvs ? Rx.tvs.nome : "—"], ["Rcs", fx(Rx.Rcs, 3) + " Ω"], ["R_FB sup./inf.", `${fx(Rx.Rhi, 1)} / ${fx(Sx.par.Rlo, 1)} kΩ`], ["R_start", fx(Rx.Rst, 0) + " kΩ"],
@@ -2387,7 +2444,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
 <li><b>Projeto ótimo</b> (aba da direita): faixas (mín. e máx. automáticos pela região viável, com fs ≥ fs mínima em Vin mín.; você escolhe o passo), CIs, TVS e pesos da varredura; varre N1, Lp e os CIs marcados com os TVS marcados, dimensiona Rcs, R_FB, R_start e os capacitores de saída, descarta o que falha nas verificações e pede o magnético de cada ponto (N1, Lp, CI) à MagAPI. Clicar num resultado (ou ↑ ↓ com a tabela em foco) o seleciona como <b>projeto de saída</b>, sem mexer no projeto manual; <b>Copiar para o projeto manual</b> traz os valores dele para as escolhas.</li>
 <li><b>Resumo</b>: tudo sobre o projeto de saída (o manual ou o ótimo selecionado), com o esquema elétrico desenhado com os valores do projeto; o esquema vai também para o relatório. <b>Gráficos</b> e <b>Relatório</b> também usam o projeto de saída.</li>
 <li><b>Tabelas</b>: bibliotecas de CIs (uma linha por CI) e TVS do projeto, com base em <code>js/dados/cis.js</code> e <code>js/dados/tvs.js</code>.</li>
-<li><b>Salvar</b> grava o projeto (.flyback.json); <b>JSON magnético</b> exporta as entradas para o otimizador de magnéticos.</li>
+<li><b>Salvar</b> grava o projeto (.flyback.json). <b>Abrir no otimizador de magnéticos</b> (Projeto manual, detalhe de um resultado ótimo e Resumo) abre o otimizador numa janela nova e envia as entradas e o magnético escolhido; ele aparece lá já calculado, com o relatório de produção pronto. Se a janela for bloqueada ou o otimizador não responder, baixa um arquivo para o Abrir do otimizador.</li>
 </ol>`],
       ["Modelo", `<ul>
 <li>Ponto de operação QR: Ipk = Pin·k + √((Pin·k)² + 2·Pin·Tm/Lp), com k = 1/Vin + 1/Vor e tempo morto Tm = (2n−1)·Tv, Tv = π·√(Lp·Cd). O vale n é o primeiro com período ≥ 1/fs_max (pulo de vales).</li>
