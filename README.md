@@ -9,7 +9,7 @@ Abra `index.html` direto do disco; não precisa de servidor. A MagAPI roda na p�
 1. **Aba Projeto, à esquerda** (igual para o manual e o ótimo): identificação, entrada, saídas (com o ripple máximo de cada uma e os pinos dos enrolamentos), parâmetros e magnético.
 2. **Projeto manual** (aba à direita): escolhas (CI, N1 com o N1 máx., Lp, TVS, resistores, Cout e ESR, cada um com o valor sugerido) e o resultado. "Otimizar magnético" pede os melhores magnéticos à MagAPI e refaz o projeto com as espiras inteiras e a dispersão de cada um.
 3. **Projeto ótimo** (aba à direita): faixas (mín./máx. automáticos pela região viável; só o passo é escolhido), CIs, TVS e pesos da varredura; varre N1, Lp e os CIs marcados com os TVS marcados, dimensiona resistores e capacitores de saída e pede o magnético de cada ponto à MagAPI. Clicar num resultado o seleciona como projeto de saída, sem mudar o projeto manual; "Copiar para o projeto manual" traz os valores.
-4. **Resumo**: tudo sobre o projeto de saída (manual ou ótimo selecionado).
+4. **Resumo**: tudo sobre o projeto de saída (manual ou ótimo selecionado), com o esquema elétrico e os valores do projeto (também no relatório).
 5. **Gráficos** e **Relatório**: do projeto de saída.
 6. **Tabelas**: bibliotecas de CIs (uma linha por CI) e TVS do projeto.
 7. **Salvar** grava o projeto (`.flyback.json`); o botão "JSON magnético" do card Projeto manual exporta o JSON para abrir no otimizador de magnéticos.

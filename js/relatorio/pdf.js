@@ -220,8 +220,8 @@ function svgToPdf(pdf, svgStr, x0, y0, wmm) {
       } else if (tag === "text") {
         const [a, b] = P(N(e, "x"), N(e, "y"));
         const anc = e.getAttribute("text-anchor");
-        const sizePt = (cls.size || 10) * s * pdf.k;
-        pdf.text(a, b, e.textContent, { size: sizePt, bold: !!cls.bold, color: fill || "#000", align: anc === "middle" ? "center" : anc === "end" ? "right" : "left" });
+        const sizePt = N(e, "font-size", cls.size || 10) * s * pdf.k;
+        pdf.text(a, b, e.textContent, { size: sizePt, bold: !!cls.bold || /^(bold|[6-9]00)$/.test(e.getAttribute("font-weight") || ""), color: fill || "#000", align: anc === "middle" ? "center" : anc === "end" ? "right" : "left" });
       }
     }
   };

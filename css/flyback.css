@@ -62,7 +62,8 @@ tbody.click tr{cursor:pointer}tbody.click tr:hover td{background:#f6f8fb}
 /* barra de progresso dentro da barra de status */
 .progb{position:absolute;left:0;bottom:0;height:3px;width:100%}.progb div{height:100%;background:var(--accf);width:0;transition:width .15s}
 /* pesos (Projeto Ótimo) */
-.crit .rng{grid-template-columns:150px 1fr 40px;margin:3px 0}
+.crit .rng{grid-template-columns:minmax(120px,1fr) minmax(70px,140px) 34px;margin:2px 0;gap:8px}
+.crit .rng span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* gráficos */
 .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:12px;margin-bottom:12px}
 .ggrid>.card{margin-bottom:0}
@@ -119,8 +120,30 @@ table.ed td input[type=checkbox]{width:auto;min-width:0}
 
 .kv div:nth-child(odd){white-space:nowrap}
 .sec.inc{margin-bottom:12px}
-.ingrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 28px;align-items:start}
-.ingrid .ing+.ing{border-left:1px solid var(--line);padding-left:28px;margin-left:-14px}
+.sec.inc{container-type:inline-size}
+.ingrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px;align-items:stretch}
+@container (max-width:1000px){.ingrid{grid-template-columns:1fr 1fr}.ingrid .ing:nth-child(n+3){grid-column:1/-1;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:6px;margin-top:8px}}
+@container (max-width:560px){.ingrid{grid-template-columns:1fr}.ingrid .ing+.ing{grid-column:auto;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:6px;margin-top:8px}}
+.ingrid .ing{min-width:0}
+.ingrid .ing+.ing{border-left:1px solid var(--line);padding-left:20px}
 .ingrid .ing>h3:first-child{margin-top:4px}
 input.num.auto{background:#f2f5f9;color:var(--mut);border-color:#e1e3e8}
 .card table.chk{width:100%;table-layout:auto}.card table.chk td:nth-child(2){width:40%}
+/* campos da coluna da esquerda no estilo do otimizador de magnéticos */
+#inputs .g2 .fld input.num{width:70px;flex:0 0 70px;text-align:right}
+#inputs .g2 .fld .un{flex:0 0 38px}
+#inputs .g2 .s2{grid-column:1/-1}
+#inputs .gid .fld.ff input,#inputs .gid textarea{width:100%;min-width:0}
+#inputs .gid textarea{margin-top:0}
+.crit{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:28px}
+/* aba Tabelas: CIs (parâmetro × CI) e TVS lado a lado */
+.dbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:12px;align-items:start}
+.dbgrid>.card{margin-bottom:0}
+.citab td:first-child{white-space:nowrap}
+.citab td:nth-child(2){width:36px;font-size:11px}
+.citab input,.citab select{width:100%;min-width:90px}
+.citab input.cin{font-weight:600;min-width:90px}
+.citab th{vertical-align:middle}
+.dbgrid table.ed input{min-width:56px}
+.aviso.grande{font-size:13px;padding:10px 14px}.aviso.grande ul{margin:6px 0 0 18px;padding:0}.aviso.grande li{margin:3px 0}
+.card.esq svg{display:block;width:100%;height:auto;max-height:70vh}

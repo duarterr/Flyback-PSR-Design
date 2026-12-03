@@ -78,6 +78,19 @@
       onchange: (e) => { const x = num(e.target.value); if (!isFinite(x)) { e.target.value = String(get(S, path)).replace(".", ","); return; } set(S, path, x); mudou(o.re); } });
     return h("div", { class: "f", title: o.dica || o.hint || "" }, h("label", {}, rot), inp, h("span", { class: "u" }, un));
   }
+  // campos no estilo do otimizador de magnéticos: grade de 2 colunas (rótulo, caixa, unidade)
+  function campoG(rot, path, un = "", o = {}) {
+    const v = get(S, path);
+    const inp = h("input", { class: "num", type: "text", inputmode: "decimal", value: v === null || v === undefined ? "" : String(+(+v).toPrecision(8)).replace(".", ","),
+      onchange: (e) => { const x = num(e.target.value); if (!isFinite(x)) { e.target.value = String(get(S, path)).replace(".", ","); return; } set(S, path, x); mudou(o.re); } });
+    return h("label", { class: "fld", title: o.dica || "" }, h("span", { class: "fl" }, rot), inp, h("span", { class: "un" }, un));
+  }
+  const g2 = (...ch) => h("div", { class: "g2" }, ...ch);
+  // texto com o rótulo em cima (como a identificação do otimizador)
+  function campoTopo(rot, path, o = {}) {
+    return h("label", { class: "fld ff" + (o.largo ? " s2" : "") }, h("span", { class: "fl" }, rot),
+      h("input", { type: "text", class: "wide", value: get(S, path) ?? "", onchange: (e) => { set(S, path, e.target.value); if (o.ao) o.ao(e.target.value); salvarLocal(); } }));
+  }
   function campoTxt(rot, path, o = {}) {
     return h("div", { class: "f w", title: o.dica || "" }, h("label", {}, rot), h("input", { type: "text", value: get(S, path) ?? "", onchange: (e) => { set(S, path, e.target.value); if (o.ao) o.ao(e.target.value); if (o.calc) mudou(o.re); else salvarLocal(); } }));
   }
@@ -109,6 +122,8 @@
   }
   function calcular() {
     if (!S.ciLib.some((c) => c.nome === S.ci)) S.ci = S.ciLib[0].nome;
+    // espiras só vêm do magnético escolhido; sem magnético, relações ideais a partir de N1
+    if (!S.manual.mag) S.manual.espiras = null;
     try { R = FLY.projetar(S, S.manual); } catch (e) { R = null; console.error(e); }
   }
 
@@ -207,7 +222,7 @@
     };
     if (R) {
       Object.assign(t, {
-        vor: `Vor = ${fx(R.Vor, 1)} V` + (Array.isArray(S.manual.espiras) ? ` · com as espiras: N1 = ${fx(R.N1, 3)}` : ""),
+        vor: `Vor = ${fx(R.Vor, 1)} V` + (Array.isArray(S.manual.espiras) ? ` · espiras do magnético: ${R.esp.join(":")} (N1 = ${fx(R.N1, 3)})` : ""),
         Lp: fx(R.LpSug, 0) + " µH", Rcs: fx(R.RcsSug, 3) + " Ω", Rhi: fx(R.RhiSug, 1) + " kΩ", Rst: fx(R.RstSug, 0) + " kΩ",
         manN: `${S.ci} · N1 ${fx(R.N1, 2)} · ${fx(R.x.Lp, 0)} µH`,
       });
@@ -218,15 +233,19 @@
   }
 
   function secIdent() {
-    const campos = [["nome", "Nome do projeto"], ["cliente", "Cliente / aplicação"], ["codigo", "Código"], ["rev", "Revisão"], ["projetista", "Projetista"], ["email", "E-mail"]];
+    const ao = (v) => { const e = document.querySelector('[data-sug="identN"]'); if (e) e.textContent = v; };
     return sec("ident", "Identificação do projeto", { k: "identN", t: S.proj.nome || "" },
-      campos.map(([k, t]) => campoTxt(t, "proj." + k, { ao: k === "nome" ? (v) => { const e = document.querySelector('[data-sug="identN"]'); if (e) e.textContent = v; } : null })),
-      h("textarea", { rows: 2, placeholder: "Observações", style: "width:100%;margin-top:4px", onchange: (e) => { S.proj.obs = e.target.value; salvarLocal(); } }, S.proj.obs || ""));
+      h("div", { class: "g2 gid" },
+        campoTopo("Nome do projeto", "proj.nome", { largo: true, ao }),
+        campoTopo("Projetista", "proj.projetista"), campoTopo("E-mail / contato", "proj.email"),
+        campoTopo("Cliente / aplicação", "proj.cliente"), campoTopo("Código do item", "proj.codigo"),
+        campoTopo("Revisão", "proj.rev"),
+        h("label", { class: "fld ff s2" }, h("span", { class: "fl" }, "Observações"), h("textarea", { rows: 2, onchange: (e) => { S.proj.obs = e.target.value; salvarLocal(); } }, S.proj.obs || ""))));
   }
   function secEntrada() {
     return sec("ent", "Entrada", { k: "entN" },
-      campo("Vin mínima", "entrada.Vmin", "V"), campo("Vin máxima", "entrada.Vmax", "V"),
-      campo("Rendimento assumido η", "entrada.eta", "", { dica: "Pin = Pout/η + P_CI" }));
+      g2(campoG("Vin mín.", "entrada.Vmin", "V"), campoG("Vin máx.", "entrada.Vmax", "V"),
+        campoG("η assumido", "entrada.eta", "", { dica: "Pin = Pout/η + P_CI" })));
   }
   function secSaidas() {
     const enr = [[S.prim, "Primário"], ...S.saidas.map((o) => [o, "Saída " + o.nome]), [S.aux, "Auxiliar"]];
@@ -242,14 +261,15 @@
   }
   function secPar() {
     return sec("par", "Parâmetros do projeto", null,
-      campo("Capacitância no nó da chave Cd", "par.Cd", "pF", { dica: "Tv = π·√(Lp·Cd); perda capacitiva ½·Cd·(Vin−Vor)²·fs" }),
-      campo("Derating de tensão da chave", "par.kder"), campo("Uso do limiar do CS", "par.kcs", "", { dica: "Vcs_alvo = k·Vcs" }), campo("Margem do CC sobre a carga plena", "par.kccm"),
-      campo("Margem mínima até o OCP", "par.ocpMin"), campo("Margem máxima até o OCP", "par.ocpMax"),
-      campo("V_RWM ≥ k·Vor", "par.kvrwm", "", { re: true }), campo("Dissipação no TVS ≤ k·Pd", "par.kPd"), campo("Vrrm dos diodos ≥ k·Vrev", "par.kdio"),
-      campo("ESR·C dos capacitores de saída", "par.tauC", "µs", { re: true, dica: "Constante da tecnologia: ≈ 10–30 µs eletrolítico low-ESR, ≈ 2–5 µs polímero. Dá o capacitor típico (C e ESR coerentes) e o Cout da otimização." }),
-      campo("Resistor inferior do FB", "par.Rlo", "kΩ"), campo("Capacitor do VDD", "par.Cvdd", "µF"), campo("Tempo de partida alvo", "par.tst", "s"),
-      campo("Dispersão sem magnético", "par.klk", "% Lp", { dica: "Com o magnético da MagAPI, usa a dispersão calculada por ela" }),
-      campo("fs alvo para a Lp sugerida", "par.fsAlvo", "kHz", { re: true }));
+      g2(campoG("Cd (nó da chave)", "par.Cd", "pF", { dica: "Tv = π·√(Lp·Cd); perda capacitiva ½·Cd·(Vin−Vor)²·fs" }),
+        campoG("Derating Vchave", "par.kder", "", { dica: "Tensão na chave ≤ k·V_BR" }),
+        campoG("Uso do CS", "par.kcs", "", { dica: "Vcs_alvo = k·Vcs" }), campoG("Margem do CC", "par.kccm", "", { dica: "Icc ≥ k·Io (carga plena)" }),
+        campoG("OCP margem mín.", "par.ocpMin"), campoG("OCP margem máx.", "par.ocpMax"),
+        campoG("V_RWM ≥ k·Vor", "par.kvrwm", "", { re: true }), campoG("P_TVS ≤ k·Pd", "par.kPd"),
+        campoG("Vrrm ≥ k·Vrev", "par.kdio"), campoG("ESR·C Cout", "par.tauC", "µs", { re: true, dica: "Constante da tecnologia: ≈ 10–30 µs eletrolítico low-ESR, ≈ 2–5 µs polímero" }),
+        campoG("R_FB inferior", "par.Rlo", "kΩ"), campoG("C_VDD", "par.Cvdd", "µF"),
+        campoG("Partida alvo", "par.tst", "s"), campoG("Dispersão s/ mag.", "par.klk", "% Lp", { dica: "Com o magnético da MagAPI, usa a dispersão calculada por ela" }),
+        campoG("fs alvo (Lp sug.)", "par.fsAlvo", "kHz", { re: true })));
   }
   // card de entradas dentro da subaba (recolhível, aberto por padrão), campos em colunas
   function cardEntradas(id, titulo, nota, ...grupos) {
@@ -262,9 +282,8 @@
   }
   function secManual() {
     const M = S.manual, so = S.saidas;
-    const espTxt = Array.isArray(M.espiras) ? M.espiras.join(" : ") : "";
-    const usar = (f) => () => { f(); mudou(true); };
-    const tipico = (i) => { const C = rnd(serie(E6, R.out[i].CminTec, "acima")); return { C, ESR: Math.round((S.par.tauC / C) * 1e3) }; };
+        const usar = (f) => () => { f(); mudou(true); };
+    const tipico = (i) => { const C = rnd(serie(E6, R.out[i].CminTec, "acima")); return { C, ESR: Math.floor((S.par.tauC / C) * 1e3) }; };
     return cardEntradas("manIn", "Escolhas do projeto manual", { k: "manN" },
       [subt("Conversor"),
         seletor("CI", S.ci, S.ciLib.map((c) => c.nome), (v) => { S.ci = v; mudou(true); }),
@@ -273,9 +292,7 @@
         linhaSug("Máx. (maior V_RWM dos TVS):", "n1max", usar(() => (M.N1 = Math.floor(n1Max() * 100) / 100))),
         h("div", { class: "sug", "data-sug": "vor" }),
         campo("Indutância do primário Lp", "manual.Lp", "µH", { edit: true }),
-        linhaSug(`Sugerida p/ ${S.par.fsAlvo} kHz:`, "Lp", usar(() => (M.Lp = Math.round(R.LpSug / 10) * 10))),
-        h("div", { class: "f w", title: "Np : Ns1 : … : Naux. Vazio = relações ideais." }, h("label", {}, "Espiras (Np : Ns… : Naux)"),
-          h("input", { type: "text", value: espTxt, placeholder: "ideais", onchange: (e) => { const t = e.target.value.trim(); if (!t) M.espiras = null; else { const v = t.split(/[:;,\s]+/).map(Number).filter((x) => x > 0); if (v.length === so.length + 2) M.espiras = v; else { alert(`Dê ${so.length + 2} números: Np, ${so.map((q) => q.nome).join(", ")}, ${S.aux.nome}.`); return; } } mudou(true); } }))],
+        linhaSug(`Sugerida p/ ${S.par.fsAlvo} kHz:`, "Lp", usar(() => (M.Lp = Math.round(R.LpSug / 10) * 10)))],
       [subt("Resistores"),
         campo("Rcs", "manual.Rcs", "Ω", { edit: true }),
         linhaSug("Sugerido:", "Rcs", usar(() => (M.Rcs = rnd(serie(E24, R.RcsSug, "abaixo"))))),
@@ -307,13 +324,13 @@
         fx3("Np/Ns1 (N1)", "N1", ""), fx3("Lp", "Lp", "µH"),
         h("label", { class: "row", style: "margin:2px 0 4px;justify-content:flex-end", title: "Mín. e máx. pela região onde o flyback passa nas verificações com os CIs e TVS marcados; você escolhe só o passo" },
           h("input", { type: "checkbox", checked: o.auto, onchange: (e) => { o.auto = e.target.checked; if (o.auto) limitesAuto(); salvarLocal(); renderDir(true); } }), "limites automáticos"),
-        o.auto ? campo("fs mínima em Vin mín.", "otim.fsMin", "kHz", { re: false, dica: "Limita a Lp máxima" }) : null,
+        o.auto ? campo("fs mín. (Vin mín.)", "otim.fsMin", "kHz", { re: false, dica: "Limita a Lp máxima" }) : null,
         campo("Magnéticos por ponto", "otim.magPorPonto", "", { re: false }),
         campo("Máx. de pontos à MagAPI", "otim.maxPontos", "", { re: false, dica: "Com mais pontos viáveis, vão os melhores pela nota analítica (energia ½·Lp·Ipk² no lugar do volume)" })],
       [subt("CIs"), chipsDe(S.ciLib.map((c) => c.nome), o.cis, mud),
         subt("TVS"), chipsDe(S.tvsLib.map((t) => t.nome), o.tvs, mud)],
       [subt("Critérios (pesos)"),
-        h("div", { class: "crit" }, CRIT.map(([k, t]) => h("div", { class: "rng" }, h("span", {}, t),
+        h("div", { class: "crit" }, CRIT.map(([k, t, d]) => h("div", { class: "rng", title: d || t }, h("span", {}, t),
           h("input", { type: "range", min: 0, max: 1, step: 0.05, value: o.pesos[k] ?? 0, oninput: (e) => { o.pesos[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); }, onchange: () => { salvarLocal(); if (OT.cand.length) { pontuar(); renderOtRes(); } } }),
           h("b", { class: "mono small" }, fx(o.pesos[k] ?? 0, 2)))))]);
   }
@@ -321,15 +338,17 @@
     const nucs = catalogo ? catalogo.nucleos.map((c) => c.nome) : S.mag.cores;
     const mats = catalogo ? catalogo.materiais.map((m) => m.nome) : S.mag.mats;
     return sec("mag", "Magnético (MagAPI)", { t: catalogo ? `${catalogo.nucleos.length} núcleos` : "sem catálogo" },
-      h("div", { class: "f w" }, h("label", {}, "Endereço"), h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", style: "flex:1;min-width:0", value: S.mag.url, onchange: (e) => { S.mag.url = e.target.value.trim(); salvarLocal(); conectar(); } }), h("button", { class: "mini", title: "reconectar", onclick: conectar }, "↻"))),
+      h("label", { class: "fld ff" }, h("span", { class: "fl" }, "Endereço da MagAPI"), h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", style: "flex:1;min-width:0", value: S.mag.url, onchange: (e) => { S.mag.url = e.target.value.trim(); salvarLocal(); conectar(); } }), h("button", { class: "mini", title: "reconectar", onclick: conectar }, "↻"))),
       subt("Núcleos"), chipsDe(nucs, S.mag.cores, salvarLocal, true),
       subt("Materiais"), chipsDe(mats, S.mag.mats, salvarLocal),
       subt("Limites e busca"),
-      campo("B máximo", "mag.Bmax", "T"), campo("Densidade de corrente máx.", "mag.J", "A/mm²"), campo("Elevação de temperatura máx.", "mag.dT", "°C"),
-      campo("Tolerância das relações de espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
-      campo("Fios em paralelo (máx.)", "mag.npMax"), campo("Candidatos de fio por enrolamento", "mag.K"), campo("AWG mínimo", "mag.awgMin"), campo("AWG máximo", "mag.awgMax"),
-      campo("Temperatura do cobre", "mag.T", "°C"), campo("Temperatura do núcleo", "mag.Tcore", "°C"), campo("Projetos devolvidos (manual)", "mag.maxProj"),
-      caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw"));
+      g2(campoG("B máx.", "mag.Bmax", "T"), campoG("J máx.", "mag.J", "A/mm²"),
+        campoG("ΔT máx.", "mag.dT", "°C"), campoG("Tol. espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
+        campoG("Fios em paralelo", "mag.npMax"), campoG("Fios candidatos", "mag.K", "", { dica: "Candidatos de fio por enrolamento" }),
+        campoG("AWG mín.", "mag.awgMin"), campoG("AWG máx.", "mag.awgMax"),
+        campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
+        campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
+      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
   }
   function renderEsq() {
     const col = $("#esq"); if (!col) return;
@@ -416,11 +435,11 @@
       const r = await MAG.otimizar(FLY.entradasMag(S, Rb), { max: S.mag.maxProj });
       if (!r.ok) throw new Error(r.erro || "erro na MagAPI");
       magLista = r.projetos || [];
-      magMsg = r.proximos ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
+      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
       if (!r.viaveis) magMsg += " Descartes: " + Object.entries(r.descartes || {}).map(([k, v]) => `${k} ${v}`).join(", ");
-      if (magLista.length && !r.proximos) escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]);
-      else renderDir();
-    } catch (e) { magMsg = "Erro: " + e.message; renderDir(); }
+      if (r.viaveis && magLista.length && !r.proximos) { S.manual.magFalha = null; escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]); }
+      else { S.manual.magFalha = magLista.length ? "nenhum viável (há próximos)" : "nenhum viável"; mudou(); }
+    } catch (e) { magMsg = "Erro: " + e.message; S.manual.magFalha = "erro na MagAPI"; mudou(); }
   }
 
   // ---------- lado direito: abas Projeto manual / Projeto ótimo ----------
@@ -438,7 +457,7 @@
     const aba = (k, t, extra) => h("button", { class: SUB === k ? "on" : "", onclick: () => { if (SUB === k) return; SUB = k; try { sessionStorage.setItem("sub", k); } catch {} renderDir(true); } }, t, extra);
     const nos = [
       aba("man", "Projeto manual", R ? h("span", { class: "st " + (R.ok ? "ok" : "no") }, R.ok ? "OK" : "revisar") : null),
-      aba("ot", "Projeto ótimo", OT.cand.length ? h("span", { class: "cnt" }, OT.cand.length) : OT.rodando ? h("span", { class: "cnt" }, "…") : null),
+      aba("ot", "Projeto ótimo", OT.cand.length ? h("span", { class: "cnt" }, OT.cand.length) : OT.rodando ? h("span", { class: "cnt" }, "…") : OT.diag && OT.diag.pontos ? h("span", { class: "st no" }, "nenhum viável") : null),
       h("span", { class: "sp" }),
       ...(SUB === "man"
         ? [h("button", { class: "b2", title: "Entradas para o otimizador de magnéticos (espiras do projeto)", onclick: () => R && baixar(nomeArq(S.proj.nome) + ".json", JSON.stringify(FLY.entradasMag(S, R, { espiras: true }), null, 1)) }, "JSON magnético"),
@@ -464,7 +483,7 @@
     }
   }
   // ---------- Projeto ótimo ----------
-  const CRIT = [["perdas", "Perdas (mag. + grampo + chave + Rcs)"], ["volume", "Volume do magnético"], ["area", "Área do magnético na placa"], ["vsw", "Tensão na chave"], ["ipk", "Corrente de pico"], ["dT", "Temperatura do magnético"], ["fs", "Frequência (menor)"], ["vdio", "Tensão reversa no diodo da saída 1"], ["fab", "Dificuldade de fabricação"], ["cap", "Capacitores de saída (Σ C·V)"]];
+  const CRIT = [["perdas", "Perdas", "Magnético + grampo + chave + Rcs"], ["volume", "Volume do magnético"], ["area", "Área na placa", "Área do magnético na placa"], ["vsw", "Tensão na chave"], ["ipk", "Corrente de pico"], ["dT", "ΔT do magnético", "Elevação de temperatura do magnético"], ["fs", "Frequência menor"], ["vdio", "Vrev do diodo S1", "Tensão reversa no diodo da saída 1"], ["fab", "Fabricação", "Dificuldade de fabricação do magnético"], ["cap", "Capacitores Σ C·V", "Capacitores de saída (Σ C·V)"]];
   function metricas(c) {
     const R_ = c.R, m = c.mag;
     return {
@@ -515,12 +534,12 @@
   // valores comerciais: Rcs E24 abaixo, R_FB E96, R_start E24, Cout E6 acima do mínimo da tecnologia (ESR = τ/C)
   function arredondados(Rb) {
     return { Rcs: rnd(serie(E24, Rb.RcsSug, "abaixo")), Rhi: rnd(serie(E96, Rb.RhiSug)), Rst: rnd(serie(E24, Rb.RstSug)),
-      cout: Rb.out.map((o) => { const C = rnd(serie(E6, o.CminTec, "acima")); return { C, ESR: Math.round((S.par.tauC / C) * 1e3) }; }) };
+      cout: Rb.out.map((o) => { const C = rnd(serie(E6, o.CminTec, "acima")); return { C, ESR: Math.floor((S.par.tauC / C) * 1e3) }; }) };
   }
   async function otimizarTudo(usarMag) {
     if (OT.rodando) { OT.parar = true; return; }
     if (OT.cand.includes(SAI)) SAI = null;
-    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0 };
+    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0, diag: { pontos: 0, semMag: 0, comMag: 0, descartes: {}, reprov: {}, nReprov: 0 } };
     const o = S.otim, prog = (f, t) => { const p = $("#otProg"); if (p) p.firstChild.style.width = (f * 100).toFixed(1) + "%"; const m = $("#otMsg"); if (m) m.textContent = t; };
     if (o.auto) limitesAuto();
     const cisC = S.ciLib.filter((c) => o.cis.includes(c.nome)), tvsC = S.tvsLib.filter((t) => o.tvs.includes(t.nome));
@@ -566,8 +585,10 @@
       prog(i / lista.length, `Magnético ${i + 1}/${lista.length}: ${g.ci}, N1 ${fx(g.N1, 2)}, Lp ${g.Lp} µH${i ? ` · faltam ~${Math.ceil(eta)} s` : ""} · ${OT.cand.length} candidatos`);
       try {
         const r = await MAG.otimizar(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto });
+        const D = OT.diag; D.pontos++;
         if (!r.ok) { OT.falhas++; continue; }
-        if (r.proximos) continue;
+        if (r.proximos || !(r.projetos || []).some((m) => m.viavel)) { D.semMag++; Object.entries(r.descartes || {}).forEach(([k, v]) => (D.descartes[k] = (D.descartes[k] || 0) + v)); continue; }
+        D.comMag++;
         for (const m of r.projetos || []) {
           if (!m.viavel) continue;
           for (const v of g.vars) {
@@ -577,6 +598,7 @@
             const x = { ...xb, ...arredondados(Rb) };
             const R2 = FLY.projetar(S, x);
             if (R2.ok) OT.cand.push({ x, R: R2, mag: m, energia: g.energia });
+            else { D.nReprov++; R2.chk.filter((k) => k.ok === false).forEach((k) => (D.reprov[k.nome] = (D.reprov[k.nome] || 0) + 1)); }
           }
         }
       } catch (e) { OT.falhas++; }
@@ -632,11 +654,20 @@
     const linhas = OT.cand.map((c) => cols.map((k) => { const v = k[1](c); return typeof v === "number" ? (isFinite(v) ? String(+v.toPrecision(6)).replace(".", ",") : "") : v; }).join(";"));
     baixar(nomeArq(S.proj.nome) + "_otimizacao.csv", [cols.map((c) => c[0]).join(";"), ...linhas].join("\n"), "text/csv");
   }
+  // por que a otimização não deu nenhum projeto completo
+  function avisoSemResultado() {
+    const D = OT.diag, top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(", ");
+    const it = [];
+    if (D.semMag) it.push(`${D.semMag} de ${D.pontos} pontos sem magnético viável na MagAPI` + (Object.keys(D.descartes).length ? ` — descartes: ${top(D.descartes)}` : "") + ". Amplie núcleos e materiais ou relaxe B, J, ΔT e dispersão na seção Magnético.");
+    if (OT.falhas) it.push(`${OT.falhas} consultas à MagAPI com erro.`);
+    if (D.nReprov) it.push(`${D.nReprov} combinações com magnético reprovadas no projeto completo — ${top(D.reprov)}.`);
+    return h("div", { class: "aviso grande" }, h("b", {}, "Nenhum projeto completo viável."), h("ul", {}, it.map((t) => h("li", {}, t))));
+  }
   function renderOtRes() {
     const box = $("#otRes"); if (!box) return;
     const tw0 = box.querySelector(".tw"), sc = tw0 ? tw0.scrollTop : 0;
     box.innerHTML = "";
-    if (!OT.cand.length) { box.appendChild(h("div", { class: "empty" }, OT.rodando ? "Buscando…" : "Nenhum resultado ainda.")); return; }
+    if (!OT.cand.length) { box.appendChild(OT.rodando ? h("div", { class: "empty" }, "Buscando…") : OT.diag && OT.diag.pontos ? avisoSemResultado() : h("div", { class: "empty" }, "Nenhum resultado ainda.")); return; }
     let L = OT.cand.slice();
     if (otOrd) { const [i, d] = otOrd; const f = OTCOLS[i][1]; L.sort((a, b) => { const va = f(a), vb = f(b); return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * d; }); }
     L = L.slice(0, 200);
@@ -678,29 +709,43 @@
       h("div", { class: "kv4" }, [["CI", Rx.ci.nome], ["N1 (Np/Ns1)", fx(Rx.N1, 4)], ["Lp", fx(Rx.x.Lp, 0) + " µH"], ["Espiras", Rx.esp ? Rx.esp.join(" : ") : "ideais"], ["TVS", Rx.tvs ? Rx.tvs.nome : "—"], ["Rcs", fx(Rx.Rcs, 3) + " Ω"], ["R_FB sup./inf.", `${fx(Rx.Rhi, 1)} / ${fx(Sx.par.Rlo, 1)} kΩ`], ["R_start", fx(Rx.Rst, 0) + " kΩ"],
         ...Rx.out.map((o) => [`Cout ${o.nome}`, `${fx(o.C, 0)} µF, ESR ≤ ${fx(o.ESR, 0)} mΩ`]), ["Pout / η", `${fx(Rx.cargas.Pout, 1)} W / ${fx(Rx.etaEst * 100, 1)} %`]].map(([a, b]) => h("div", {}, h("span", {}, a), h("b", {}, b)))));
     const g = blocos(Sx, Rx);
-    g.prepend(valores);
+    const esq = h("div", { class: "card larga esq" }, h("h2", {}, "Esquema"));
+    try { esq.insertAdjacentHTML("beforeend", ESQ.svg(Sx, Rx)); } catch (e) { console.error(e); }
+    g.prepend(valores, esq);
     pg.append(bar, g);
   }
   // ---------- aba Tabelas (bibliotecas do projeto) ----------
-  const CI_COLS = [
-    { k: "nome", t: "Nome", txt: 1, w: "110px" }, { k: "tipo", t: "Chave", tipo: "sel", ops: ["MOSFET", "BJT"] }, { k: "conferido", t: "Conf.", tipo: "chk", dica: "Dados conferidos no datasheet" },
-    { k: "VBR", t: "V_BR (V)", dica: "Ruptura da chave (BJT: VCBO)" }, { k: "Rds", t: "Rds (Ω)", dica: "Rdson máx. (MOSFET)" }, { k: "Vce", t: "Vce sat (V)", dica: "BJT" },
-    { k: "Vcs", t: "Vcs (V)", dica: "Limiar do CS (típ.)" }, { k: "Vocp", t: "Vocp (V)", dica: "Limiar do OCP (mín.)" }, { k: "Vfb", t: "Vfb (V)", dica: "Referência do FB" },
-    { k: "Tonmax", t: "Ton máx (µs)" }, { k: "fsmax", t: "fs máx (kHz)" }, { k: "VDDmin", t: "VDD mín (V)" }, { k: "VDDmax", t: "VDD máx (V)" }, { k: "VDDon", t: "VDD on (V)", dica: "Partida (máx.)" },
-    { k: "Kcc", t: "K_CC", dica: "Tdem/Tsw no modo CC (0 = não especificado)" }, { k: "Pmax", t: "P máx (W)" }, { k: "Ist", t: "Ist (µA)", dica: "Corrente de partida (máx.)" }, { k: "Iop", t: "Iop (mA)", dica: "Corrente de operação" },
-    { k: "Tdmin", t: "Tdem mín (µs)", dica: "Tdem mínimo para amostrar o FB" }, { k: "Ipk", t: "Ipk máx (A)", dica: "Corrente de pico máx. da chave (0 = desconhecida)" }, { k: "obs", t: "Observações", txt: 1, w: "220px" },
+  // parâmetros dos CIs (uma linha por parâmetro, uma coluna por CI)
+  const CI_PAR = [
+    ["tipo", "Chave", "", "MOSFET ou BJT"], ["VBR", "V_BR", "V", "Ruptura da chave (BJT: VCBO)"], ["Rds", "Rdson máx.", "Ω", "MOSFET"], ["Vce", "Vce(sat)", "V", "BJT"],
+    ["Vcs", "Limiar do CS", "V", "Típico"], ["Vocp", "Limiar do OCP", "V", "Mínimo"], ["Vfb", "Referência do FB", "V"],
+    ["Tonmax", "Ton máx.", "µs"], ["fsmax", "fs máx.", "kHz"], ["Tdmin", "Tdem mín.", "µs", "Mínimo para amostrar o FB"],
+    ["VDDmin", "VDD mín.", "V"], ["VDDmax", "VDD máx.", "V"], ["VDDon", "VDD de partida", "V", "Máximo"],
+    ["Ist", "I de partida", "µA", "Máximo"], ["Iop", "I de operação", "mA"],
+    ["Kcc", "K_CC", "", "Tdem/Tsw no modo CC (0 = não especificado)"], ["Pmax", "P máx.", "W"], ["Ipk", "Ipk máx. da chave", "A", "0 = não especificado"],
+    ["obs", "Observações", "", ""],
   ];
   function renderTabelas() {
     const pg = $("#p-db"); pg.innerHTML = "";
+    const L = S.ciLib;
+    const inpCI = (c, k) => k === "tipo"
+      ? h("select", { onchange: (e) => { c.tipo = e.target.value; mudou(true); } }, ["MOSFET", "BJT"].map((t) => h("option", { selected: c.tipo === t }, t)))
+      : k === "obs"
+        ? h("input", { type: "text", value: c.obs || "", onchange: (e) => { c.obs = e.target.value; salvarLocal(); } })
+        : h("input", { class: "num", type: "text", value: String(c[k] ?? "").replace(".", ","), onchange: (e) => { const x = num(e.target.value); if (isFinite(x)) { c[k] = x; mudou(true); } else e.target.value = String(c[k] ?? "").replace(".", ","); } });
     const cCI = card(h("span", { class: "row", style: "margin:0;width:100%" }, h("b", {}, "Controladores (CI)"), h("span", { class: "sp1" }),
-        h("button", { class: "mini", onclick: () => { const n = clone(FLY.ci(S)); n.nome = "Novo CI"; n.conferido = false; n.obs = ""; S.ciLib.push(n); mudou(true); } }, "+ CI (cópia do atual)"),
-        h("button", { class: "mini", title: "Volta os CIs aos valores de js/dados/cis.js (mantém os acrescentados no projeto)", onclick: () => { CIS.forEach((b) => { const i = S.ciLib.findIndex((x) => x.nome === b.nome); if (i >= 0) S.ciLib[i] = clone(b); else S.ciLib.push(clone(b)); }); mudou(true); } }, "recarregar do arquivo")),
-      tabelaEd(S.ciLib, CI_COLS, { remover: true, min: 1, re: true }));
+        h("button", { class: "mini", onclick: () => { const n = clone(FLY.ci(S)); let k = 1; while (L.some((x) => x.nome === `Novo CI ${k}`)) k++; n.nome = `Novo CI ${k}`; n.obs = ""; L.push(n); mudou(true); } }, "+ CI"),
+        h("button", { class: "mini", title: "Volta os CIs aos valores de js/dados/cis.js (mantém os acrescentados no projeto)", onclick: () => { CIS.forEach((b) => { const i = L.findIndex((x) => x.nome === b.nome); if (i >= 0) L[i] = clone(b); else L.push(clone(b)); }); mudou(true); } }, "recarregar do arquivo")),
+      h("div", { class: "tw" }, h("table", { class: "ed citab" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Parâmetro"), h("th"), L.map((c, i) => h("th", {},
+          h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", class: "cin", value: c.nome, onchange: (e) => { const v = e.target.value.trim(); if (!v) return; if (S.ci === c.nome) S.ci = v; S.otim.cis = S.otim.cis.map((n) => (n === c.nome ? v : n)); c.nome = v; mudou(true); } }),
+            L.length > 1 ? h("button", { class: "mini", title: "remover " + c.nome, onclick: () => { if (!confirm("Remover " + c.nome + " da biblioteca do projeto?")) return; L.splice(i, 1); mudou(true); } }, "×") : null))))),
+        h("tbody", {}, CI_PAR.map(([k, t, u, d]) => h("tr", { title: d || "" }, h("td", {}, t), h("td", { class: "mut" }, u), L.map((c) => h("td", {}, inpCI(c, k)))))))));
     const cTV = card(h("span", { class: "row", style: "margin:0;width:100%" }, h("b", {}, "TVS do grampo"), h("span", { class: "sp1" }),
         h("button", { class: "mini", onclick: () => { S.tvsLib.push({ nome: "TVS", Vrwm: 150, Vbr: 185, Vc: 243, Ipp: 1.65, Pd: 1 }); mudou(true); } }, "+ TVS"),
         h("button", { class: "mini", title: "Volta a lista aos valores de js/dados/tvs.js (mantém os acrescentados no projeto)", onclick: () => { TVS.forEach((b) => { const i = S.tvsLib.findIndex((x) => x.nome === b.nome); if (i >= 0) S.tvsLib[i] = clone(b); else S.tvsLib.push(clone(b)); }); completar(S); mudou(true); } }, "recarregar do arquivo")),
-      tabelaEd(S.tvsLib, [{ k: "nome", t: "Nome", txt: 1, w: "110px" }, { k: "Vrwm", t: "V_RWM (V)" }, { k: "Vbr", t: "V_BR máx (V)" }, { k: "Vc", t: "V_C (V)" }, { k: "Ipp", t: "Ipp (A)" }, { k: "Pd", t: "Pd (W)" }], { remover: true, min: 1, re: true }));
-    pg.append(cCI, h("div", { style: "max-width:760px" }, cTV));
+      tabelaEd(S.tvsLib, [{ k: "nome", t: "Nome", txt: 1, w: "96px" }, { k: "Vrwm", t: "V_RWM (V)" }, { k: "Vbr", t: "V_BR máx (V)" }, { k: "Vc", t: "V_C (V)" }, { k: "Ipp", t: "Ipp (A)" }, { k: "Pd", t: "Pd (W)" }], { remover: true, min: 1, re: true }));
+    pg.appendChild(h("div", { class: "dbgrid" }, cCI, cTV));
   }
   // ---------- aba Gráficos ----------
   function renderGraficos() {
@@ -753,7 +798,7 @@
 <li><b>Aba Projeto, à esquerda</b>: seções recolhíveis, iguais para o projeto manual e o ótimo: identificação (vai para o relatório), entrada, saídas (a primeira é a regulada pelo auxiliar; o ripple máximo de cada uma dimensiona C e ESR) com os pinos dos enrolamentos, parâmetros e limites do magnético.</li>
 <li><b>Projeto manual</b> (aba da direita): escolhas (CI, N1 com o N1 máx., Lp, TVS, resistores, Cout e ESR, cada um com o valor sugerido e <b>usar</b>) e o resultado, atualizado a cada mudança. <b>Otimizar magnético</b> pede à MagAPI os melhores magnéticos para as correntes do projeto; ao escolher um, as espiras inteiras e a dispersão dele entram no cálculo.</li>
 <li><b>Projeto ótimo</b> (aba da direita): faixas (mín. e máx. automáticos pela região viável, com fs ≥ fs mínima em Vin mín.; você escolhe o passo), CIs, TVS e pesos da varredura; varre N1, Lp e os CIs marcados com os TVS marcados, dimensiona Rcs, R_FB, R_start e os capacitores de saída, descarta o que falha nas verificações e pede o magnético de cada ponto (N1, Lp, CI) à MagAPI. Clicar num resultado (ou ↑ ↓ com a tabela em foco) o seleciona como <b>projeto de saída</b>, sem mexer no projeto manual; <b>Copiar para o projeto manual</b> traz os valores dele para as escolhas.</li>
-<li><b>Resumo</b>: tudo sobre o projeto de saída (o manual ou o ótimo selecionado). <b>Gráficos</b> e <b>Relatório</b> também usam o projeto de saída.</li>
+<li><b>Resumo</b>: tudo sobre o projeto de saída (o manual ou o ótimo selecionado), com o esquema elétrico desenhado com os valores do projeto; o esquema vai também para o relatório. <b>Gráficos</b> e <b>Relatório</b> também usam o projeto de saída.</li>
 <li><b>Tabelas</b>: bibliotecas de CIs (uma linha por CI) e TVS do projeto, com base em <code>js/dados/cis.js</code> e <code>js/dados/tvs.js</code>.</li>
 <li><b>Salvar</b> grava o projeto (.flyback.json); <b>JSON magnético</b> exporta as entradas para o otimizador de magnéticos.</li>
 </ol>`],
@@ -777,10 +822,10 @@ js/dados/tvs.js           biblioteca de TVS
 js/dados/padrao.js        projeto padrão
 js/calculo/flyback.js     modelo do flyback (sem tela)
 js/api/magapi.js          cliente da MagAPI
-js/ui/                    tela, gráficos, identidade e logo
+js/ui/                    tela, gráficos, esquema (esquema.js), identidade e logo
 js/relatorio/             gerador de PDF e relatório
 ferramentas/empacotar.py  gera dist/ com um HTML único</pre>`],
-      ["Limites do modelo", `<ul><li>Carga leve: abaixo de ~20–30 % o CI reduz fs e Ipk no modo CV, o que o modelo não inclui.</li><li>Dispersão sem magnético: % de Lp em Parâmetros.</li><li>Dados de CI não conferidos aparecem com aviso.</li></ul>`],
+      ["Limites do modelo", `<ul><li>Carga leve: abaixo de ~20–30 % o CI reduz fs e Ipk no modo CV, o que o modelo não inclui.</li><li>Dispersão sem magnético: % de Lp em Parâmetros.</li></ul>`],
     ];
     const pg = $("#p-help");
     pg.innerHTML = "";

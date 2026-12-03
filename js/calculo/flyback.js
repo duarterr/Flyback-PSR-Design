@@ -181,6 +181,7 @@ const FLY = (() => {
     out.forEach((o) => add(`${o.nome}: ripple da saída`, o.ripple <= o.dVspec * 1.0001, `${o.ripple.toFixed(0)} mV`, `≤ ${o.dVspec.toFixed(0)} mV (C ${o.rippleC.toFixed(0)} + ESR ${o.rippleESR.toFixed(0)} mV)`));
     out.slice(1).forEach((o) => add(`${o.nome}: tensão pelas espiras`, Math.abs(o.erro) <= 0.03, `${o.Vo.toFixed(2)} V`, "±3 %"));
     if (mg) add("Magnético viável", !!mg.viavel, mg.viavel ? "sim" : (mg.motivos || []).join("; "), "");
+    else add("Magnético", false, x.magFalha || "não calculado", x.magFalha ? "revise núcleos, materiais e limites" : "use Otimizar magnético");
     if (etaEst < E.eta - 0.03) add("Rendimento estimado", false, `${(etaEst * 100).toFixed(1)} %`, `η assumido ${(E.eta * 100).toFixed(0)} %`);
 
     const okFly = chk.filter((k) => !k.nome.startsWith("Magnético") && !k.nome.includes("ripple")).every((k) => k.ok);
@@ -192,7 +193,7 @@ const FLY = (() => {
       Vaux, RhiSug, Rhi, Vo1fb, Vfbn, Ifbn, RstSug, Rst, tst, Pst,
       Llk: LlkH * 1e6, Rd, Vc, mult, Ptvs, Vsw, Pcond, Pcap, Pdio, Pmag, Pperdas, etaEst,
       LpSug: lpSugerida(S, N1) * 1e6,
-      chk, okFly, okCap, ok: okFly && okCap && (!mg || !!mg.viavel),
+      chk, okFly, okCap, ok: okFly && okCap && !!mg && !!mg.viavel,
     };
   }
 

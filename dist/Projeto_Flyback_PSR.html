@@ -359,7 +359,8 @@ tbody.click tr{cursor:pointer}tbody.click tr:hover td{background:#f6f8fb}
 /* barra de progresso dentro da barra de status */
 .progb{position:absolute;left:0;bottom:0;height:3px;width:100%}.progb div{height:100%;background:var(--accf);width:0;transition:width .15s}
 /* pesos (Projeto Ótimo) */
-.crit .rng{grid-template-columns:150px 1fr 40px;margin:3px 0}
+.crit .rng{grid-template-columns:minmax(120px,1fr) minmax(70px,140px) 34px;margin:2px 0;gap:8px}
+.crit .rng span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* gráficos */
 .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:12px;margin-bottom:12px}
 .ggrid>.card{margin-bottom:0}
@@ -416,11 +417,33 @@ table.ed td input[type=checkbox]{width:auto;min-width:0}
 
 .kv div:nth-child(odd){white-space:nowrap}
 .sec.inc{margin-bottom:12px}
-.ingrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 28px;align-items:start}
-.ingrid .ing+.ing{border-left:1px solid var(--line);padding-left:28px;margin-left:-14px}
+.sec.inc{container-type:inline-size}
+.ingrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px;align-items:stretch}
+@container (max-width:1000px){.ingrid{grid-template-columns:1fr 1fr}.ingrid .ing:nth-child(n+3){grid-column:1/-1;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:6px;margin-top:8px}}
+@container (max-width:560px){.ingrid{grid-template-columns:1fr}.ingrid .ing+.ing{grid-column:auto;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:6px;margin-top:8px}}
+.ingrid .ing{min-width:0}
+.ingrid .ing+.ing{border-left:1px solid var(--line);padding-left:20px}
 .ingrid .ing>h3:first-child{margin-top:4px}
 input.num.auto{background:#f2f5f9;color:var(--mut);border-color:#e1e3e8}
 .card table.chk{width:100%;table-layout:auto}.card table.chk td:nth-child(2){width:40%}
+/* campos da coluna da esquerda no estilo do otimizador de magnéticos */
+#inputs .g2 .fld input.num{width:70px;flex:0 0 70px;text-align:right}
+#inputs .g2 .fld .un{flex:0 0 38px}
+#inputs .g2 .s2{grid-column:1/-1}
+#inputs .gid .fld.ff input,#inputs .gid textarea{width:100%;min-width:0}
+#inputs .gid textarea{margin-top:0}
+.crit{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:28px}
+/* aba Tabelas: CIs (parâmetro × CI) e TVS lado a lado */
+.dbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:12px;align-items:start}
+.dbgrid>.card{margin-bottom:0}
+.citab td:first-child{white-space:nowrap}
+.citab td:nth-child(2){width:36px;font-size:11px}
+.citab input,.citab select{width:100%;min-width:90px}
+.citab input.cin{font-weight:600;min-width:90px}
+.citab th{vertical-align:middle}
+.dbgrid table.ed input{min-width:56px}
+.aviso.grande{font-size:13px;padding:10px 14px}.aviso.grande ul{margin:6px 0 0 18px;padding:0}.aviso.grande li{margin:3px 0}
+.card.esq svg{display:block;width:100%;height:auto;max-height:70vh}
 
 </style>
 </head>
@@ -469,23 +492,22 @@ input.num.auto{background:#f2f5f9;color:var(--mut);border-color:#e1e3e8}
 //  Iop        corrente de operação, mA
 //  Tdmin      tempo mínimo de desmagnetização para amostrar o FB, µs
 //  Ipk        corrente de pico máxima da chave, A (0 = não informada)
-//  conferido  true quando os valores foram conferidos no datasheet
 //  obs        observações (fonte, ressalvas)
 // ===================================================================
 const CIS = [
   {
     nome: "GP8632SG", tipo: "BJT", VBR: 800, Rds: 0, Vce: 0.5, Vcs: 0.5, Vocp: 0.49, Vfb: 2.0, Tonmax: 25, fsmax: 100,
-    VDDmin: 5, VDDmax: 21, VDDon: 15.5, Kcc: 0.7273, Pmax: 18, Ist: 20, Iop: 1.5, Tdmin: 2, Ipk: 0, conferido: true,
+    VDDmin: 5, VDDmax: 21, VDDon: 15.5, Kcc: 0.7273, Pmax: 18, Ist: 20, Iop: 1.5, Tdmin: 2, Ipk: 0,
     obs: "BJT VCBO 800 V. Conferido no datasheet.",
   },
   {
     nome: "KP2143SGA", tipo: "MOSFET", VBR: 650, Rds: 3.0, Vce: 0, Vcs: 1.0, Vocp: 0.98, Vfb: 2.0, Tonmax: 36, fsmax: 120,
-    VDDmin: 11, VDDmax: 27, VDDon: 17.5, Kcc: 0, Pmax: 12, Ist: 20, Iop: 1.5, Tdmin: 2.2, Ipk: 0, conferido: true,
+    VDDmin: 11, VDDmax: 27, VDDon: 17.5, Kcc: 0, Pmax: 12, Ist: 20, Iop: 1.5, Tdmin: 2.2, Ipk: 0,
     obs: "MOSFET 650 V, Rdson máx. 3 Ω a 25 °C. CC pelo pino CC. Datasheet Kiwi KP214X rev 1.31.",
   },
   {
     nome: "DP1800", tipo: "BJT", VBR: 800, Rds: 0, Vce: 0.5, Vcs: 0.5, Vocp: 0.49, Vfb: 1.3, Tonmax: 20, fsmax: 70,
-    VDDmin: 4.5, VDDmax: 23, VDDon: 10, Kcc: 0.5714, Pmax: 12, Ist: 20, Iop: 1.5, Tdmin: 2, Ipk: 0, conferido: true,
+    VDDmin: 4.5, VDDmax: 23, VDDon: 10, Kcc: 0.5714, Pmax: 12, Ist: 20, Iop: 1.5, Tdmin: 2, Ipk: 0,
     obs: "BJT VCBO 800 / VCEO 480 V. Conferido no datasheet.",
   },
 ];
@@ -743,6 +765,7 @@ const FLY = (() => {
     out.forEach((o) => add(`${o.nome}: ripple da saída`, o.ripple <= o.dVspec * 1.0001, `${o.ripple.toFixed(0)} mV`, `≤ ${o.dVspec.toFixed(0)} mV (C ${o.rippleC.toFixed(0)} + ESR ${o.rippleESR.toFixed(0)} mV)`));
     out.slice(1).forEach((o) => add(`${o.nome}: tensão pelas espiras`, Math.abs(o.erro) <= 0.03, `${o.Vo.toFixed(2)} V`, "±3 %"));
     if (mg) add("Magnético viável", !!mg.viavel, mg.viavel ? "sim" : (mg.motivos || []).join("; "), "");
+    else add("Magnético", false, x.magFalha || "não calculado", x.magFalha ? "revise núcleos, materiais e limites" : "use Otimizar magnético");
     if (etaEst < E.eta - 0.03) add("Rendimento estimado", false, `${(etaEst * 100).toFixed(1)} %`, `η assumido ${(E.eta * 100).toFixed(0)} %`);
 
     const okFly = chk.filter((k) => !k.nome.startsWith("Magnético") && !k.nome.includes("ripple")).every((k) => k.ok);
@@ -754,7 +777,7 @@ const FLY = (() => {
       Vaux, RhiSug, Rhi, Vo1fb, Vfbn, Ifbn, RstSug, Rst, tst, Pst,
       Llk: LlkH * 1e6, Rd, Vc, mult, Ptvs, Vsw, Pcond, Pcap, Pdio, Pmag, Pperdas, etaEst,
       LpSug: lpSugerida(S, N1) * 1e6,
-      chk, okFly, okCap, ok: okFly && okCap && (!mg || !!mg.viavel),
+      chk, okFly, okCap, ok: okFly && okCap && !!mg && !!mg.viavel,
     };
   }
 
@@ -1085,8 +1108,8 @@ function svgToPdf(pdf, svgStr, x0, y0, wmm) {
       } else if (tag === "text") {
         const [a, b] = P(N(e, "x"), N(e, "y"));
         const anc = e.getAttribute("text-anchor");
-        const sizePt = (cls.size || 10) * s * pdf.k;
-        pdf.text(a, b, e.textContent, { size: sizePt, bold: !!cls.bold, color: fill || "#000", align: anc === "middle" ? "center" : anc === "end" ? "right" : "left" });
+        const sizePt = N(e, "font-size", cls.size || 10) * s * pdf.k;
+        pdf.text(a, b, e.textContent, { size: sizePt, bold: !!cls.bold || /^(bold|[6-9]00)$/.test(e.getAttribute("font-weight") || ""), color: fill || "#000", align: anc === "middle" ? "center" : anc === "end" ? "right" : "left" });
       }
     }
   };
@@ -1253,6 +1276,115 @@ const GRAF = (() => {
 })();
 
 </script>
+<script>/* js/ui/esquema.js */
+// ===================================================================
+//  Esquema elétrico do flyback (SVG) com os valores do projeto.
+//  Disposição: entrada, partida, auxiliar e CI à esquerda; grampo, primário e
+//  shunt à direita; um bloco por saída isolada, empilhados à direita.
+//  Só usa line, polyline, polygon, circle, rect e text horizontal (o PDF entende).
+// ===================================================================
+const ESQ = (() => {
+  const AZ = "#1d3b8f", NOME = "#7a1f1f", TXT = "#1c2127", MUT = "#5b6270";
+  const f = (v, d = 1) => (isFinite(v) ? (+(+v).toFixed(d)).toLocaleString("pt-BR", { maximumFractionDigits: d }) : "—");
+  const valR = (k) => (k >= 1000 ? f(k / 1000, 2) + " MΩ" : k >= 1 ? f(k, 1) + " kΩ" : f(k * 1000, 0) + " Ω");
+
+  function svg(S, R) {
+    const o = [];
+    const L = (x1, y1, x2, y2, c = AZ, w = 1.6) => o.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`);
+    const W = (...p) => { for (let i = 0; i + 3 < p.length; i += 2) L(p[i], p[i + 1], p[i + 2], p[i + 3]); };
+    const PL = (pts, c = AZ, w = 1.6, fill = "none") => o.push(`<polyline points="${pts.map((p) => p.join(",")).join(" ")}" stroke="${c}" stroke-width="${w}" fill="${fill}"/>`);
+    const PG = (pts, c = AZ) => o.push(`<polygon points="${pts.map((p) => p.join(",")).join(" ")}" stroke="${c}" stroke-width="1.2" fill="${c}"/>`);
+    const DOT = (x, y) => o.push(`<circle cx="${x}" cy="${y}" r="3.2" fill="${AZ}" stroke="${AZ}"/>`);
+    const T = (x, y, s, o2 = {}) => o.push(`<text x="${x}" y="${y}" class="${o2.b ? "sqb" : "sq"}" font-size="${o2.b ? 14 : 12.5}" ${o2.b ? 'font-weight="600"' : ""} fill="${o2.c || TXT}" text-anchor="${o2.a || "start"}" font-family="IBM Plex Sans, Arial, sans-serif">${String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>`);
+    const ROT = (x, y, nome, val, a = "start") => { T(x, y, nome, { c: NOME, b: true, a }); if (val) (Array.isArray(val) ? val : [val]).forEach((v, i) => T(x, y + 14 + i * 13, v, { a })); };
+    // resistor vertical entre y1 e y2 (zigue-zague central)
+    const RV = (x, y1, y2) => { const m = (y1 + y2) / 2, h = 34, n = 6, p = [[x, y1], [x, m - h / 2]]; for (let i = 1; i <= n; i++) p.push([x + (i % 2 ? 7 : -7), m - h / 2 + (h * (i - 0.5)) / n]); p.push([x, m + h / 2], [x, y2]); PL(p); };
+    const RH = (y, x1, x2) => { const m = (x1 + x2) / 2, h = 34, n = 6, p = [[x1, y], [m - h / 2, y]]; for (let i = 1; i <= n; i++) p.push([m - h / 2 + (h * (i - 0.5)) / n, y + (i % 2 ? -7 : 7)]); p.push([m + h / 2, y], [x2, y]); PL(p); };
+    // capacitor vertical (eletrolítico: placa de baixo curva → aqui reta com "+")
+    const CV = (x, y1, y2, ele) => { const m = (y1 + y2) / 2; W(x, y1, x, m - 4, x, m - 4); L(x - 13, m - 4, x + 13, m - 4, AZ, 2.2); L(x - 13, m + 4, x + 13, m + 4, AZ, 2.2); L(x, m + 4, x, y2); if (ele) T(x - 20, m - 6, "+", { c: AZ }); };
+    // diodo: ânodo → cátodo. vertical (cátodo em cima) ou horizontal (cátodo à direita)
+    const DV = (x, ya, yc, tvs) => { const m = (ya + yc) / 2, d = Math.sign(yc - ya); L(x, ya, x, m - d * 8); PG([[x - 9, m - d * 8], [x + 9, m - d * 8], [x, m + d * 7]]); L(x - 10, m + d * 7, x + 10, m + d * 7, AZ, 2.2); if (tvs) { L(x - 10, m + d * 7, x - 14, m + d * 7 - 4, AZ, 2); L(x + 10, m + d * 7, x + 14, m + d * 7 + 4, AZ, 2); } L(x, m + d * 7, x, yc); };
+    const DH = (y, xa, xc) => { const m = (xa + xc) / 2; L(xa, y, m - 8, y); PG([[m - 8, y - 9], [m - 8, y + 9], [m + 7, y]]); L(m + 7, y - 10, m + 7, y + 10, AZ, 2.2); L(m + 7, y, xc, y); };
+    // enrolamento vertical entre y1 e y2, bobinas para o lado s (+1 direita, −1 esquerda); ponto no fim "dot" ("cima" ou "baixo")
+    const BOB = (x, y1, y2, s, dot) => {
+      const n = 4, h = Math.min((y2 - y1 - 20) / n, 22), r = h / 2, yi = (y1 + y2) / 2 - (n * h) / 2, p = [[x, y1], [x, yi]];
+      for (let i = 0; i < n; i++) { const yc = yi + h * i + r; for (let a = -90; a <= 90; a += 15) p.push([x + s * r * Math.cos((a * Math.PI) / 180), yc + r * Math.sin((a * Math.PI) / 180)]); }
+      p.push([x, y2]); PL(p);
+      o.push(`<circle cx="${x + s * (r + 6)}" cy="${dot === "cima" ? yi + 2 : yi + n * h - 2}" r="2.6" fill="${AZ}" stroke="${AZ}"/>`);
+    };
+    const TERRA = (x, y, nome) => { L(x, y, x, y + 10); L(x - 14, y + 10, x + 14, y + 10, AZ, 2); L(x - 9, y + 15, x + 9, y + 15, AZ, 2); L(x - 4, y + 20, x + 4, y + 20, AZ, 2); if (nome) T(x, y + 36, nome, { c: NOME, a: "middle" }); };
+    const NET = (x, y, nome) => { L(x - 10, y, x + 10, y, NOME, 1.6); T(x, y - 6, nome, { c: NOME, a: "middle" }); };
+    const TERM = (x, y, nome) => { o.push(`<circle cx="${x}" cy="${y}" r="4" fill="#fff" stroke="${NOME}" stroke-width="1.6"/>`); T(x + 9, y + 5, nome, { c: NOME, b: true }); };
+    const CAIXA = (x, y, t1, t2) => { o.push(`<rect x="${x}" y="${y}" width="156" height="48" fill="#22c55e" fill-opacity="0.85" stroke="none"/>`); T(x + 8, y + 18, t1, { b: true }); T(x + 8, y + 36, t2); };
+    // salto de um fio horizontal sobre um vertical em xc
+    const HOPH = (y, x1, x2, cruz) => { let x = x1; cruz.sort((a, b) => a - b).forEach((c) => { L(x, y, c - 6, y); const p = []; for (let a = 180; a >= 0; a -= 20) p.push([c + 6 * Math.cos((a * Math.PI) / 180), y - 6 * Math.sin((a * Math.PI) / 180)]); PL(p); x = c + 6; }); L(x, y, x2, y); };
+
+    const so = S.saidas, a = S.aux, ic = R.ci, esp = R.esp;
+    const nEsp = (i) => (esp ? `${esp[i]} esp.` : null);
+    const pinos = (w) => `pinos ${w.pIni || "?"}→${w.pFim || "?"}`;
+    const relN = (k) => (esp ? null : k === 0 ? "Np = 1" : `Np/N = ${f(k, 3)}`);
+
+    // ---------- parte principal ----------
+    const yT = 70, yB = 470, yV = 290, yF = 330, yC = 360, yG = 400;
+    const xIn = 70, xAux = 130, xDiv = 270, xCv = 360, xRst = xCv, xCc = 450, xIc = 520, wIc = 130, xCl = 740, xP = 830;
+    NET(xIn, yT - 22, "VIN"); L(xIn, yT - 22, xIn, yT);
+    W(xIn, yT, xP, yT); DOT(xIn, yT); DOT(xRst, yT); DOT(xCl, yT);
+    // capacitor de entrada
+    CV(xIn, yT, yB, true); ROT(xIn - 12, (yT + yB) / 2 - 18, "C_IN", null, "end");
+    W(xIn, yB, xCl, yB); DOT(xIn, yB); TERRA(xIn, yB, "GNDP");
+    // partida
+    RV(xRst, yT, yV); ROT(xRst + 14, (yT + yV) / 2 - 4, "R_START", valR(R.Rst)); DOT(xRst, yV);
+    CAIXA(xAux - 20, yT + 70, `Saída aux. (${a.nome})`, `VDD ${f(R.VDD, 1)} V · CI`);
+    // auxiliar, diodo e divisor do FB
+    BOB(xAux, yF + 10, yB - 20, -1, "cima"); W(xAux, yF + 10, xAux, yF); W(xAux, yB - 20, xAux, yB); DOT(xAux, yB);
+    ROT(xAux + 14, yF + 66, a.nome, [nEsp(esp ? esp.length - 1 : 0) || relN(R.Na), pinos(a)].filter(Boolean));
+    W(xAux, yF, xAux, yV); DOT(xAux, yF); DH(yV, xAux, xAux + 90); ROT(xAux + 26, yV - 30, "D_AUX", `Vrrm ≥ ${f(S.par.kdio * R.VrevAux, 0)} V`);
+    W(xAux + 90, yV, xIc, yV);
+    RH(yF, xAux, xDiv); ROT((xAux + xDiv) / 2 - 24, yF + 28, "R_FB1", valR(R.Rhi)); DOT(xDiv, yF);
+    RV(xDiv, yF, yB); ROT(xDiv + 14, (yF + yB) / 2 + 10, "R_FB2", valR(S.par.Rlo)); DOT(xDiv, yB);
+    // FB até o CI; salta o fio do C_VDD (R_start termina no VDD, acima do FB)
+    HOPH(yF, xDiv, xIc, [xCv]);
+    // capacitor do VDD
+    CV(xCv, yV, yB, true); ROT(xCv + 18, (yV + yB) / 2 + 26, "C_VDD", f(S.par.Cvdd, 1) + " µF"); DOT(xCv, yB);
+    // CC (só quando o CI tem pino de CC, K_CC não especificado)
+    const temCC = !(ic.Kcc > 0);
+    if (temCC) { W(xIc, yC, xCc, yC); CV(xCc, yC, yB); ROT(xCc - 18, yC + 54, "C_CC", null, "end"); DOT(xCc, yB); }
+    // CI
+    const yI1 = yV - 20, yI2 = yG + 20;
+    o.push(`<rect x="${xIc}" y="${yI1}" width="${wIc}" height="${yI2 - yI1}" fill="#fff8c6" stroke="#8a1c1c" stroke-width="1.6"/>`);
+    T(xIc + wIc / 2, yI1 - 8, ic.nome, { c: NOME, b: true, a: "middle" });
+    [["VDD", yV], ["FB", yF], ...(temCC ? [["CC", yC]] : []), ["GND", yG]].forEach(([t, y]) => T(xIc + 8, y + 4, t));
+    [["D", yV], ["CS", yG]].forEach(([t, y]) => T(xIc + wIc - 8, y + 4, t, { a: "end" }));
+    W(xIc, yG, xIc - 30, yG, xIc - 30, yB); DOT(xIc - 30, yB);
+    // grampo: TVS + diodo de bloqueio do VIN ao dreno
+    W(xIc + wIc, yV, xP, yV); DOT(xCl, yV);
+    DV(xCl, yV, yV - 75); DV(xCl, yT, yV - 75, true);
+    ROT(xCl - 16, yT + 46, "TVS", R.tvs ? R.tvs.nome : "—", "end");
+    ROT(xCl - 16, yV - 52, "D_BLQ", `Vrrm ≥ ${f(1.2 * (S.entrada.Vmax + R.Vor), 0)} V`, "end");
+    // primário (ponto no lado do dreno)
+    BOB(xP, yT, yV, 1, "baixo"); ROT(xP + 28, (yT + yV) / 2 - 10, S.prim.nome, [nEsp(0) || relN(0), pinos(S.prim), `Lp = ${f(R.x.Lp, 0)} µH`]);
+    // shunt
+    W(xIc + wIc, yG, xCl, yG); RV(xCl, yG, yB); ROT(xCl + 14, (yG + yB) / 2 + 4, "R_CS", f(R.Rcs, 3) + " Ω");
+    T(xIc + wIc + 14, yG - 6, "CS", { c: NOME }); T(xIc + wIc + 14, yV - 6, "D", { c: NOME });
+
+    // ---------- saídas: um bloco por secundário ----------
+    const X0 = 1010, HB = 230;
+    so.forEach((s, i) => {
+      const y0 = 40 + i * HB, yt = y0 + 50, yb = y0 + 170, xw = X0 + 30, xd = X0 + 130, xc = X0 + 220, xo = X0 + 290;
+      BOB(xw, yt, yb, -1, "cima"); ROT(xw - 26, yt + 50, `T_${s.nome}`, [nEsp(1 + i) || relN(R.Nk[i]), pinos(s)].filter(Boolean), "end");
+      DH(yt, xw, xd + 40); ROT(xd - 10, yt - 34, `D_${s.nome}`, `Vrrm ≥ ${f(R.out[i].VrrmMin, 0)} V`);
+      W(xd + 40, yt, xo, yt); DOT(xc, yt); CV(xc, yt, yb, true); ROT(xc + 18, (yt + yb) / 2 - 8, `C_${s.nome}`, [`${f(R.out[i].C, 0)} µF`, `ESR ≤ ${f(R.out[i].ESR, 0)} mΩ`]);
+      W(xw, yb, xo, yb); DOT(xc, yb); TERRA(xc + 40, yb); DOT(xc + 40, yb);
+      TERM(xo + 4, yt, "VCC" + (i + 1)); TERM(xo + 4, yb, "GND" + (i + 1));
+      CAIXA(xo + 60, yt + 36, `Saída ${i + 1} (${s.nome})`, `${f(s.V, 1)} V @ ${f(s.I * 1000, 0)} mA`);
+    });
+    const Wt = X0 + 540, Ht = Math.max(530, 40 + so.length * HB + 20);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wt} ${Ht}" width="100%" style="background:#fff">${o.join("")}</svg>`;
+  }
+  return { svg };
+})();
+
+</script>
 <script>/* js/relatorio/relatorio.js */
 // ===================================================================
 //  Relatório de projeto do flyback em PDF (gerado no navegador, sem bibliotecas),
@@ -1369,6 +1501,9 @@ function montaRelatorio(S, R) {
     [["Frequência de comutação (kHz)", nf(R.lo.fs / 1e3, 1), nf(R.hi.fs / 1e3, 1)], ["Vale de entrada em condução", R.lo.n, R.hi.n], ["Ipk do primário (A)", nf(R.lo.Ipk, 3), nf(R.hi.Ipk, 3)],
       ["Ton (µs)", nf(R.lo.Ton * 1e6, 2), nf(R.hi.Ton * 1e6, 2)], ["Tdem (µs)", nf(R.lo.Td * 1e6, 2), nf(R.hi.Td * 1e6, 2)], ["D / D2", `${nf(R.lo.D, 3)} / ${nf(R.lo.D2, 3)}`, `${nf(R.hi.D, 3)} / ${nf(R.hi.D2, 3)}`]]);
 
+  secao("Esquema");
+  grafico(ESQ.svg(S, R));
+
   secao("Enrolamentos (pior caso: Vin mínima, carga plena)");
   tabela([{ t: "Enrolamento", w: 30 }, { t: "Pinos", w: 26, a: "r" }, { t: "Np/Nx", w: 24, a: "r" }, { t: "Nx/Np", w: 24, a: "r" }, { t: "Espiras", w: 22, a: "r" }, { t: "Ipk (A)", w: 28, a: "r" }, { t: "Irms (A)", w: 28, a: "r" }],
     [[S.prim.nome, `${S.prim.pIni || "—"} → ${S.prim.pFim || "—"}`, "1", "1", R.esp ? R.esp[0] : "—", nf(R.pior.Ipk, 3), nf(R.Irms, 3)],
@@ -1405,7 +1540,6 @@ function montaRelatorio(S, R) {
     { negrito: (i) => i === 7 });
 
   secao("Verificações");
-  if (!R.ci.conferido) texto(`Os dados do ${R.ci.nome} na biblioteca não foram conferidos no datasheet.`, { color: "#8a5a00", size: 8 });
   tabela([{ t: "", w: 18 }, { t: "Verificação", w: 64 }, { t: "Valor", w: 36, a: "r" }, { t: "Limite", w: 64 }],
     R.chk.map((c) => [c.ok ? "OK" : "REVISAR", c.nome, c.valor, c.lim]),
     { cor: (i, k) => (k === 0 ? (R.chk[i].ok ? "#1f7a4d" : "#b42318") : INK), negrito: (i, k) => k === 0 });
@@ -1516,6 +1650,19 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       onchange: (e) => { const x = num(e.target.value); if (!isFinite(x)) { e.target.value = String(get(S, path)).replace(".", ","); return; } set(S, path, x); mudou(o.re); } });
     return h("div", { class: "f", title: o.dica || o.hint || "" }, h("label", {}, rot), inp, h("span", { class: "u" }, un));
   }
+  // campos no estilo do otimizador de magnéticos: grade de 2 colunas (rótulo, caixa, unidade)
+  function campoG(rot, path, un = "", o = {}) {
+    const v = get(S, path);
+    const inp = h("input", { class: "num", type: "text", inputmode: "decimal", value: v === null || v === undefined ? "" : String(+(+v).toPrecision(8)).replace(".", ","),
+      onchange: (e) => { const x = num(e.target.value); if (!isFinite(x)) { e.target.value = String(get(S, path)).replace(".", ","); return; } set(S, path, x); mudou(o.re); } });
+    return h("label", { class: "fld", title: o.dica || "" }, h("span", { class: "fl" }, rot), inp, h("span", { class: "un" }, un));
+  }
+  const g2 = (...ch) => h("div", { class: "g2" }, ...ch);
+  // texto com o rótulo em cima (como a identificação do otimizador)
+  function campoTopo(rot, path, o = {}) {
+    return h("label", { class: "fld ff" + (o.largo ? " s2" : "") }, h("span", { class: "fl" }, rot),
+      h("input", { type: "text", class: "wide", value: get(S, path) ?? "", onchange: (e) => { set(S, path, e.target.value); if (o.ao) o.ao(e.target.value); salvarLocal(); } }));
+  }
   function campoTxt(rot, path, o = {}) {
     return h("div", { class: "f w", title: o.dica || "" }, h("label", {}, rot), h("input", { type: "text", value: get(S, path) ?? "", onchange: (e) => { set(S, path, e.target.value); if (o.ao) o.ao(e.target.value); if (o.calc) mudou(o.re); else salvarLocal(); } }));
   }
@@ -1547,6 +1694,8 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
   }
   function calcular() {
     if (!S.ciLib.some((c) => c.nome === S.ci)) S.ci = S.ciLib[0].nome;
+    // espiras só vêm do magnético escolhido; sem magnético, relações ideais a partir de N1
+    if (!S.manual.mag) S.manual.espiras = null;
     try { R = FLY.projetar(S, S.manual); } catch (e) { R = null; console.error(e); }
   }
 
@@ -1645,7 +1794,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     };
     if (R) {
       Object.assign(t, {
-        vor: `Vor = ${fx(R.Vor, 1)} V` + (Array.isArray(S.manual.espiras) ? ` · com as espiras: N1 = ${fx(R.N1, 3)}` : ""),
+        vor: `Vor = ${fx(R.Vor, 1)} V` + (Array.isArray(S.manual.espiras) ? ` · espiras do magnético: ${R.esp.join(":")} (N1 = ${fx(R.N1, 3)})` : ""),
         Lp: fx(R.LpSug, 0) + " µH", Rcs: fx(R.RcsSug, 3) + " Ω", Rhi: fx(R.RhiSug, 1) + " kΩ", Rst: fx(R.RstSug, 0) + " kΩ",
         manN: `${S.ci} · N1 ${fx(R.N1, 2)} · ${fx(R.x.Lp, 0)} µH`,
       });
@@ -1656,15 +1805,19 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
   }
 
   function secIdent() {
-    const campos = [["nome", "Nome do projeto"], ["cliente", "Cliente / aplicação"], ["codigo", "Código"], ["rev", "Revisão"], ["projetista", "Projetista"], ["email", "E-mail"]];
+    const ao = (v) => { const e = document.querySelector('[data-sug="identN"]'); if (e) e.textContent = v; };
     return sec("ident", "Identificação do projeto", { k: "identN", t: S.proj.nome || "" },
-      campos.map(([k, t]) => campoTxt(t, "proj." + k, { ao: k === "nome" ? (v) => { const e = document.querySelector('[data-sug="identN"]'); if (e) e.textContent = v; } : null })),
-      h("textarea", { rows: 2, placeholder: "Observações", style: "width:100%;margin-top:4px", onchange: (e) => { S.proj.obs = e.target.value; salvarLocal(); } }, S.proj.obs || ""));
+      h("div", { class: "g2 gid" },
+        campoTopo("Nome do projeto", "proj.nome", { largo: true, ao }),
+        campoTopo("Projetista", "proj.projetista"), campoTopo("E-mail / contato", "proj.email"),
+        campoTopo("Cliente / aplicação", "proj.cliente"), campoTopo("Código do item", "proj.codigo"),
+        campoTopo("Revisão", "proj.rev"),
+        h("label", { class: "fld ff s2" }, h("span", { class: "fl" }, "Observações"), h("textarea", { rows: 2, onchange: (e) => { S.proj.obs = e.target.value; salvarLocal(); } }, S.proj.obs || ""))));
   }
   function secEntrada() {
     return sec("ent", "Entrada", { k: "entN" },
-      campo("Vin mínima", "entrada.Vmin", "V"), campo("Vin máxima", "entrada.Vmax", "V"),
-      campo("Rendimento assumido η", "entrada.eta", "", { dica: "Pin = Pout/η + P_CI" }));
+      g2(campoG("Vin mín.", "entrada.Vmin", "V"), campoG("Vin máx.", "entrada.Vmax", "V"),
+        campoG("η assumido", "entrada.eta", "", { dica: "Pin = Pout/η + P_CI" })));
   }
   function secSaidas() {
     const enr = [[S.prim, "Primário"], ...S.saidas.map((o) => [o, "Saída " + o.nome]), [S.aux, "Auxiliar"]];
@@ -1680,14 +1833,15 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
   }
   function secPar() {
     return sec("par", "Parâmetros do projeto", null,
-      campo("Capacitância no nó da chave Cd", "par.Cd", "pF", { dica: "Tv = π·√(Lp·Cd); perda capacitiva ½·Cd·(Vin−Vor)²·fs" }),
-      campo("Derating de tensão da chave", "par.kder"), campo("Uso do limiar do CS", "par.kcs", "", { dica: "Vcs_alvo = k·Vcs" }), campo("Margem do CC sobre a carga plena", "par.kccm"),
-      campo("Margem mínima até o OCP", "par.ocpMin"), campo("Margem máxima até o OCP", "par.ocpMax"),
-      campo("V_RWM ≥ k·Vor", "par.kvrwm", "", { re: true }), campo("Dissipação no TVS ≤ k·Pd", "par.kPd"), campo("Vrrm dos diodos ≥ k·Vrev", "par.kdio"),
-      campo("ESR·C dos capacitores de saída", "par.tauC", "µs", { re: true, dica: "Constante da tecnologia: ≈ 10–30 µs eletrolítico low-ESR, ≈ 2–5 µs polímero. Dá o capacitor típico (C e ESR coerentes) e o Cout da otimização." }),
-      campo("Resistor inferior do FB", "par.Rlo", "kΩ"), campo("Capacitor do VDD", "par.Cvdd", "µF"), campo("Tempo de partida alvo", "par.tst", "s"),
-      campo("Dispersão sem magnético", "par.klk", "% Lp", { dica: "Com o magnético da MagAPI, usa a dispersão calculada por ela" }),
-      campo("fs alvo para a Lp sugerida", "par.fsAlvo", "kHz", { re: true }));
+      g2(campoG("Cd (nó da chave)", "par.Cd", "pF", { dica: "Tv = π·√(Lp·Cd); perda capacitiva ½·Cd·(Vin−Vor)²·fs" }),
+        campoG("Derating Vchave", "par.kder", "", { dica: "Tensão na chave ≤ k·V_BR" }),
+        campoG("Uso do CS", "par.kcs", "", { dica: "Vcs_alvo = k·Vcs" }), campoG("Margem do CC", "par.kccm", "", { dica: "Icc ≥ k·Io (carga plena)" }),
+        campoG("OCP margem mín.", "par.ocpMin"), campoG("OCP margem máx.", "par.ocpMax"),
+        campoG("V_RWM ≥ k·Vor", "par.kvrwm", "", { re: true }), campoG("P_TVS ≤ k·Pd", "par.kPd"),
+        campoG("Vrrm ≥ k·Vrev", "par.kdio"), campoG("ESR·C Cout", "par.tauC", "µs", { re: true, dica: "Constante da tecnologia: ≈ 10–30 µs eletrolítico low-ESR, ≈ 2–5 µs polímero" }),
+        campoG("R_FB inferior", "par.Rlo", "kΩ"), campoG("C_VDD", "par.Cvdd", "µF"),
+        campoG("Partida alvo", "par.tst", "s"), campoG("Dispersão s/ mag.", "par.klk", "% Lp", { dica: "Com o magnético da MagAPI, usa a dispersão calculada por ela" }),
+        campoG("fs alvo (Lp sug.)", "par.fsAlvo", "kHz", { re: true })));
   }
   // card de entradas dentro da subaba (recolhível, aberto por padrão), campos em colunas
   function cardEntradas(id, titulo, nota, ...grupos) {
@@ -1700,9 +1854,8 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
   }
   function secManual() {
     const M = S.manual, so = S.saidas;
-    const espTxt = Array.isArray(M.espiras) ? M.espiras.join(" : ") : "";
-    const usar = (f) => () => { f(); mudou(true); };
-    const tipico = (i) => { const C = rnd(serie(E6, R.out[i].CminTec, "acima")); return { C, ESR: Math.round((S.par.tauC / C) * 1e3) }; };
+        const usar = (f) => () => { f(); mudou(true); };
+    const tipico = (i) => { const C = rnd(serie(E6, R.out[i].CminTec, "acima")); return { C, ESR: Math.floor((S.par.tauC / C) * 1e3) }; };
     return cardEntradas("manIn", "Escolhas do projeto manual", { k: "manN" },
       [subt("Conversor"),
         seletor("CI", S.ci, S.ciLib.map((c) => c.nome), (v) => { S.ci = v; mudou(true); }),
@@ -1711,9 +1864,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
         linhaSug("Máx. (maior V_RWM dos TVS):", "n1max", usar(() => (M.N1 = Math.floor(n1Max() * 100) / 100))),
         h("div", { class: "sug", "data-sug": "vor" }),
         campo("Indutância do primário Lp", "manual.Lp", "µH", { edit: true }),
-        linhaSug(`Sugerida p/ ${S.par.fsAlvo} kHz:`, "Lp", usar(() => (M.Lp = Math.round(R.LpSug / 10) * 10))),
-        h("div", { class: "f w", title: "Np : Ns1 : … : Naux. Vazio = relações ideais." }, h("label", {}, "Espiras (Np : Ns… : Naux)"),
-          h("input", { type: "text", value: espTxt, placeholder: "ideais", onchange: (e) => { const t = e.target.value.trim(); if (!t) M.espiras = null; else { const v = t.split(/[:;,\s]+/).map(Number).filter((x) => x > 0); if (v.length === so.length + 2) M.espiras = v; else { alert(`Dê ${so.length + 2} números: Np, ${so.map((q) => q.nome).join(", ")}, ${S.aux.nome}.`); return; } } mudou(true); } }))],
+        linhaSug(`Sugerida p/ ${S.par.fsAlvo} kHz:`, "Lp", usar(() => (M.Lp = Math.round(R.LpSug / 10) * 10)))],
       [subt("Resistores"),
         campo("Rcs", "manual.Rcs", "Ω", { edit: true }),
         linhaSug("Sugerido:", "Rcs", usar(() => (M.Rcs = rnd(serie(E24, R.RcsSug, "abaixo"))))),
@@ -1745,13 +1896,13 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
         fx3("Np/Ns1 (N1)", "N1", ""), fx3("Lp", "Lp", "µH"),
         h("label", { class: "row", style: "margin:2px 0 4px;justify-content:flex-end", title: "Mín. e máx. pela região onde o flyback passa nas verificações com os CIs e TVS marcados; você escolhe só o passo" },
           h("input", { type: "checkbox", checked: o.auto, onchange: (e) => { o.auto = e.target.checked; if (o.auto) limitesAuto(); salvarLocal(); renderDir(true); } }), "limites automáticos"),
-        o.auto ? campo("fs mínima em Vin mín.", "otim.fsMin", "kHz", { re: false, dica: "Limita a Lp máxima" }) : null,
+        o.auto ? campo("fs mín. (Vin mín.)", "otim.fsMin", "kHz", { re: false, dica: "Limita a Lp máxima" }) : null,
         campo("Magnéticos por ponto", "otim.magPorPonto", "", { re: false }),
         campo("Máx. de pontos à MagAPI", "otim.maxPontos", "", { re: false, dica: "Com mais pontos viáveis, vão os melhores pela nota analítica (energia ½·Lp·Ipk² no lugar do volume)" })],
       [subt("CIs"), chipsDe(S.ciLib.map((c) => c.nome), o.cis, mud),
         subt("TVS"), chipsDe(S.tvsLib.map((t) => t.nome), o.tvs, mud)],
       [subt("Critérios (pesos)"),
-        h("div", { class: "crit" }, CRIT.map(([k, t]) => h("div", { class: "rng" }, h("span", {}, t),
+        h("div", { class: "crit" }, CRIT.map(([k, t, d]) => h("div", { class: "rng", title: d || t }, h("span", {}, t),
           h("input", { type: "range", min: 0, max: 1, step: 0.05, value: o.pesos[k] ?? 0, oninput: (e) => { o.pesos[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); }, onchange: () => { salvarLocal(); if (OT.cand.length) { pontuar(); renderOtRes(); } } }),
           h("b", { class: "mono small" }, fx(o.pesos[k] ?? 0, 2)))))]);
   }
@@ -1759,15 +1910,17 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     const nucs = catalogo ? catalogo.nucleos.map((c) => c.nome) : S.mag.cores;
     const mats = catalogo ? catalogo.materiais.map((m) => m.nome) : S.mag.mats;
     return sec("mag", "Magnético (MagAPI)", { t: catalogo ? `${catalogo.nucleos.length} núcleos` : "sem catálogo" },
-      h("div", { class: "f w" }, h("label", {}, "Endereço"), h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", style: "flex:1;min-width:0", value: S.mag.url, onchange: (e) => { S.mag.url = e.target.value.trim(); salvarLocal(); conectar(); } }), h("button", { class: "mini", title: "reconectar", onclick: conectar }, "↻"))),
+      h("label", { class: "fld ff" }, h("span", { class: "fl" }, "Endereço da MagAPI"), h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", style: "flex:1;min-width:0", value: S.mag.url, onchange: (e) => { S.mag.url = e.target.value.trim(); salvarLocal(); conectar(); } }), h("button", { class: "mini", title: "reconectar", onclick: conectar }, "↻"))),
       subt("Núcleos"), chipsDe(nucs, S.mag.cores, salvarLocal, true),
       subt("Materiais"), chipsDe(mats, S.mag.mats, salvarLocal),
       subt("Limites e busca"),
-      campo("B máximo", "mag.Bmax", "T"), campo("Densidade de corrente máx.", "mag.J", "A/mm²"), campo("Elevação de temperatura máx.", "mag.dT", "°C"),
-      campo("Tolerância das relações de espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
-      campo("Fios em paralelo (máx.)", "mag.npMax"), campo("Candidatos de fio por enrolamento", "mag.K"), campo("AWG mínimo", "mag.awgMin"), campo("AWG máximo", "mag.awgMax"),
-      campo("Temperatura do cobre", "mag.T", "°C"), campo("Temperatura do núcleo", "mag.Tcore", "°C"), campo("Projetos devolvidos (manual)", "mag.maxProj"),
-      caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw"));
+      g2(campoG("B máx.", "mag.Bmax", "T"), campoG("J máx.", "mag.J", "A/mm²"),
+        campoG("ΔT máx.", "mag.dT", "°C"), campoG("Tol. espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
+        campoG("Fios em paralelo", "mag.npMax"), campoG("Fios candidatos", "mag.K", "", { dica: "Candidatos de fio por enrolamento" }),
+        campoG("AWG mín.", "mag.awgMin"), campoG("AWG máx.", "mag.awgMax"),
+        campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
+        campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
+      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
   }
   function renderEsq() {
     const col = $("#esq"); if (!col) return;
@@ -1854,11 +2007,11 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       const r = await MAG.otimizar(FLY.entradasMag(S, Rb), { max: S.mag.maxProj });
       if (!r.ok) throw new Error(r.erro || "erro na MagAPI");
       magLista = r.projetos || [];
-      magMsg = r.proximos ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
+      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
       if (!r.viaveis) magMsg += " Descartes: " + Object.entries(r.descartes || {}).map(([k, v]) => `${k} ${v}`).join(", ");
-      if (magLista.length && !r.proximos) escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]);
-      else renderDir();
-    } catch (e) { magMsg = "Erro: " + e.message; renderDir(); }
+      if (r.viaveis && magLista.length && !r.proximos) { S.manual.magFalha = null; escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]); }
+      else { S.manual.magFalha = magLista.length ? "nenhum viável (há próximos)" : "nenhum viável"; mudou(); }
+    } catch (e) { magMsg = "Erro: " + e.message; S.manual.magFalha = "erro na MagAPI"; mudou(); }
   }
 
   // ---------- lado direito: abas Projeto manual / Projeto ótimo ----------
@@ -1876,7 +2029,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     const aba = (k, t, extra) => h("button", { class: SUB === k ? "on" : "", onclick: () => { if (SUB === k) return; SUB = k; try { sessionStorage.setItem("sub", k); } catch {} renderDir(true); } }, t, extra);
     const nos = [
       aba("man", "Projeto manual", R ? h("span", { class: "st " + (R.ok ? "ok" : "no") }, R.ok ? "OK" : "revisar") : null),
-      aba("ot", "Projeto ótimo", OT.cand.length ? h("span", { class: "cnt" }, OT.cand.length) : OT.rodando ? h("span", { class: "cnt" }, "…") : null),
+      aba("ot", "Projeto ótimo", OT.cand.length ? h("span", { class: "cnt" }, OT.cand.length) : OT.rodando ? h("span", { class: "cnt" }, "…") : OT.diag && OT.diag.pontos ? h("span", { class: "st no" }, "nenhum viável") : null),
       h("span", { class: "sp" }),
       ...(SUB === "man"
         ? [h("button", { class: "b2", title: "Entradas para o otimizador de magnéticos (espiras do projeto)", onclick: () => R && baixar(nomeArq(S.proj.nome) + ".json", JSON.stringify(FLY.entradasMag(S, R, { espiras: true }), null, 1)) }, "JSON magnético"),
@@ -1902,7 +2055,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     }
   }
   // ---------- Projeto ótimo ----------
-  const CRIT = [["perdas", "Perdas (mag. + grampo + chave + Rcs)"], ["volume", "Volume do magnético"], ["area", "Área do magnético na placa"], ["vsw", "Tensão na chave"], ["ipk", "Corrente de pico"], ["dT", "Temperatura do magnético"], ["fs", "Frequência (menor)"], ["vdio", "Tensão reversa no diodo da saída 1"], ["fab", "Dificuldade de fabricação"], ["cap", "Capacitores de saída (Σ C·V)"]];
+  const CRIT = [["perdas", "Perdas", "Magnético + grampo + chave + Rcs"], ["volume", "Volume do magnético"], ["area", "Área na placa", "Área do magnético na placa"], ["vsw", "Tensão na chave"], ["ipk", "Corrente de pico"], ["dT", "ΔT do magnético", "Elevação de temperatura do magnético"], ["fs", "Frequência menor"], ["vdio", "Vrev do diodo S1", "Tensão reversa no diodo da saída 1"], ["fab", "Fabricação", "Dificuldade de fabricação do magnético"], ["cap", "Capacitores Σ C·V", "Capacitores de saída (Σ C·V)"]];
   function metricas(c) {
     const R_ = c.R, m = c.mag;
     return {
@@ -1953,12 +2106,12 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
   // valores comerciais: Rcs E24 abaixo, R_FB E96, R_start E24, Cout E6 acima do mínimo da tecnologia (ESR = τ/C)
   function arredondados(Rb) {
     return { Rcs: rnd(serie(E24, Rb.RcsSug, "abaixo")), Rhi: rnd(serie(E96, Rb.RhiSug)), Rst: rnd(serie(E24, Rb.RstSug)),
-      cout: Rb.out.map((o) => { const C = rnd(serie(E6, o.CminTec, "acima")); return { C, ESR: Math.round((S.par.tauC / C) * 1e3) }; }) };
+      cout: Rb.out.map((o) => { const C = rnd(serie(E6, o.CminTec, "acima")); return { C, ESR: Math.floor((S.par.tauC / C) * 1e3) }; }) };
   }
   async function otimizarTudo(usarMag) {
     if (OT.rodando) { OT.parar = true; return; }
     if (OT.cand.includes(SAI)) SAI = null;
-    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0 };
+    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0, diag: { pontos: 0, semMag: 0, comMag: 0, descartes: {}, reprov: {}, nReprov: 0 } };
     const o = S.otim, prog = (f, t) => { const p = $("#otProg"); if (p) p.firstChild.style.width = (f * 100).toFixed(1) + "%"; const m = $("#otMsg"); if (m) m.textContent = t; };
     if (o.auto) limitesAuto();
     const cisC = S.ciLib.filter((c) => o.cis.includes(c.nome)), tvsC = S.tvsLib.filter((t) => o.tvs.includes(t.nome));
@@ -2004,8 +2157,10 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       prog(i / lista.length, `Magnético ${i + 1}/${lista.length}: ${g.ci}, N1 ${fx(g.N1, 2)}, Lp ${g.Lp} µH${i ? ` · faltam ~${Math.ceil(eta)} s` : ""} · ${OT.cand.length} candidatos`);
       try {
         const r = await MAG.otimizar(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto });
+        const D = OT.diag; D.pontos++;
         if (!r.ok) { OT.falhas++; continue; }
-        if (r.proximos) continue;
+        if (r.proximos || !(r.projetos || []).some((m) => m.viavel)) { D.semMag++; Object.entries(r.descartes || {}).forEach(([k, v]) => (D.descartes[k] = (D.descartes[k] || 0) + v)); continue; }
+        D.comMag++;
         for (const m of r.projetos || []) {
           if (!m.viavel) continue;
           for (const v of g.vars) {
@@ -2015,6 +2170,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
             const x = { ...xb, ...arredondados(Rb) };
             const R2 = FLY.projetar(S, x);
             if (R2.ok) OT.cand.push({ x, R: R2, mag: m, energia: g.energia });
+            else { D.nReprov++; R2.chk.filter((k) => k.ok === false).forEach((k) => (D.reprov[k.nome] = (D.reprov[k.nome] || 0) + 1)); }
           }
         }
       } catch (e) { OT.falhas++; }
@@ -2070,11 +2226,20 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     const linhas = OT.cand.map((c) => cols.map((k) => { const v = k[1](c); return typeof v === "number" ? (isFinite(v) ? String(+v.toPrecision(6)).replace(".", ",") : "") : v; }).join(";"));
     baixar(nomeArq(S.proj.nome) + "_otimizacao.csv", [cols.map((c) => c[0]).join(";"), ...linhas].join("\n"), "text/csv");
   }
+  // por que a otimização não deu nenhum projeto completo
+  function avisoSemResultado() {
+    const D = OT.diag, top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(", ");
+    const it = [];
+    if (D.semMag) it.push(`${D.semMag} de ${D.pontos} pontos sem magnético viável na MagAPI` + (Object.keys(D.descartes).length ? ` — descartes: ${top(D.descartes)}` : "") + ". Amplie núcleos e materiais ou relaxe B, J, ΔT e dispersão na seção Magnético.");
+    if (OT.falhas) it.push(`${OT.falhas} consultas à MagAPI com erro.`);
+    if (D.nReprov) it.push(`${D.nReprov} combinações com magnético reprovadas no projeto completo — ${top(D.reprov)}.`);
+    return h("div", { class: "aviso grande" }, h("b", {}, "Nenhum projeto completo viável."), h("ul", {}, it.map((t) => h("li", {}, t))));
+  }
   function renderOtRes() {
     const box = $("#otRes"); if (!box) return;
     const tw0 = box.querySelector(".tw"), sc = tw0 ? tw0.scrollTop : 0;
     box.innerHTML = "";
-    if (!OT.cand.length) { box.appendChild(h("div", { class: "empty" }, OT.rodando ? "Buscando…" : "Nenhum resultado ainda.")); return; }
+    if (!OT.cand.length) { box.appendChild(OT.rodando ? h("div", { class: "empty" }, "Buscando…") : OT.diag && OT.diag.pontos ? avisoSemResultado() : h("div", { class: "empty" }, "Nenhum resultado ainda.")); return; }
     let L = OT.cand.slice();
     if (otOrd) { const [i, d] = otOrd; const f = OTCOLS[i][1]; L.sort((a, b) => { const va = f(a), vb = f(b); return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * d; }); }
     L = L.slice(0, 200);
@@ -2116,29 +2281,43 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       h("div", { class: "kv4" }, [["CI", Rx.ci.nome], ["N1 (Np/Ns1)", fx(Rx.N1, 4)], ["Lp", fx(Rx.x.Lp, 0) + " µH"], ["Espiras", Rx.esp ? Rx.esp.join(" : ") : "ideais"], ["TVS", Rx.tvs ? Rx.tvs.nome : "—"], ["Rcs", fx(Rx.Rcs, 3) + " Ω"], ["R_FB sup./inf.", `${fx(Rx.Rhi, 1)} / ${fx(Sx.par.Rlo, 1)} kΩ`], ["R_start", fx(Rx.Rst, 0) + " kΩ"],
         ...Rx.out.map((o) => [`Cout ${o.nome}`, `${fx(o.C, 0)} µF, ESR ≤ ${fx(o.ESR, 0)} mΩ`]), ["Pout / η", `${fx(Rx.cargas.Pout, 1)} W / ${fx(Rx.etaEst * 100, 1)} %`]].map(([a, b]) => h("div", {}, h("span", {}, a), h("b", {}, b)))));
     const g = blocos(Sx, Rx);
-    g.prepend(valores);
+    const esq = h("div", { class: "card larga esq" }, h("h2", {}, "Esquema"));
+    try { esq.insertAdjacentHTML("beforeend", ESQ.svg(Sx, Rx)); } catch (e) { console.error(e); }
+    g.prepend(valores, esq);
     pg.append(bar, g);
   }
   // ---------- aba Tabelas (bibliotecas do projeto) ----------
-  const CI_COLS = [
-    { k: "nome", t: "Nome", txt: 1, w: "110px" }, { k: "tipo", t: "Chave", tipo: "sel", ops: ["MOSFET", "BJT"] }, { k: "conferido", t: "Conf.", tipo: "chk", dica: "Dados conferidos no datasheet" },
-    { k: "VBR", t: "V_BR (V)", dica: "Ruptura da chave (BJT: VCBO)" }, { k: "Rds", t: "Rds (Ω)", dica: "Rdson máx. (MOSFET)" }, { k: "Vce", t: "Vce sat (V)", dica: "BJT" },
-    { k: "Vcs", t: "Vcs (V)", dica: "Limiar do CS (típ.)" }, { k: "Vocp", t: "Vocp (V)", dica: "Limiar do OCP (mín.)" }, { k: "Vfb", t: "Vfb (V)", dica: "Referência do FB" },
-    { k: "Tonmax", t: "Ton máx (µs)" }, { k: "fsmax", t: "fs máx (kHz)" }, { k: "VDDmin", t: "VDD mín (V)" }, { k: "VDDmax", t: "VDD máx (V)" }, { k: "VDDon", t: "VDD on (V)", dica: "Partida (máx.)" },
-    { k: "Kcc", t: "K_CC", dica: "Tdem/Tsw no modo CC (0 = não especificado)" }, { k: "Pmax", t: "P máx (W)" }, { k: "Ist", t: "Ist (µA)", dica: "Corrente de partida (máx.)" }, { k: "Iop", t: "Iop (mA)", dica: "Corrente de operação" },
-    { k: "Tdmin", t: "Tdem mín (µs)", dica: "Tdem mínimo para amostrar o FB" }, { k: "Ipk", t: "Ipk máx (A)", dica: "Corrente de pico máx. da chave (0 = desconhecida)" }, { k: "obs", t: "Observações", txt: 1, w: "220px" },
+  // parâmetros dos CIs (uma linha por parâmetro, uma coluna por CI)
+  const CI_PAR = [
+    ["tipo", "Chave", "", "MOSFET ou BJT"], ["VBR", "V_BR", "V", "Ruptura da chave (BJT: VCBO)"], ["Rds", "Rdson máx.", "Ω", "MOSFET"], ["Vce", "Vce(sat)", "V", "BJT"],
+    ["Vcs", "Limiar do CS", "V", "Típico"], ["Vocp", "Limiar do OCP", "V", "Mínimo"], ["Vfb", "Referência do FB", "V"],
+    ["Tonmax", "Ton máx.", "µs"], ["fsmax", "fs máx.", "kHz"], ["Tdmin", "Tdem mín.", "µs", "Mínimo para amostrar o FB"],
+    ["VDDmin", "VDD mín.", "V"], ["VDDmax", "VDD máx.", "V"], ["VDDon", "VDD de partida", "V", "Máximo"],
+    ["Ist", "I de partida", "µA", "Máximo"], ["Iop", "I de operação", "mA"],
+    ["Kcc", "K_CC", "", "Tdem/Tsw no modo CC (0 = não especificado)"], ["Pmax", "P máx.", "W"], ["Ipk", "Ipk máx. da chave", "A", "0 = não especificado"],
+    ["obs", "Observações", "", ""],
   ];
   function renderTabelas() {
     const pg = $("#p-db"); pg.innerHTML = "";
+    const L = S.ciLib;
+    const inpCI = (c, k) => k === "tipo"
+      ? h("select", { onchange: (e) => { c.tipo = e.target.value; mudou(true); } }, ["MOSFET", "BJT"].map((t) => h("option", { selected: c.tipo === t }, t)))
+      : k === "obs"
+        ? h("input", { type: "text", value: c.obs || "", onchange: (e) => { c.obs = e.target.value; salvarLocal(); } })
+        : h("input", { class: "num", type: "text", value: String(c[k] ?? "").replace(".", ","), onchange: (e) => { const x = num(e.target.value); if (isFinite(x)) { c[k] = x; mudou(true); } else e.target.value = String(c[k] ?? "").replace(".", ","); } });
     const cCI = card(h("span", { class: "row", style: "margin:0;width:100%" }, h("b", {}, "Controladores (CI)"), h("span", { class: "sp1" }),
-        h("button", { class: "mini", onclick: () => { const n = clone(FLY.ci(S)); n.nome = "Novo CI"; n.conferido = false; n.obs = ""; S.ciLib.push(n); mudou(true); } }, "+ CI (cópia do atual)"),
-        h("button", { class: "mini", title: "Volta os CIs aos valores de js/dados/cis.js (mantém os acrescentados no projeto)", onclick: () => { CIS.forEach((b) => { const i = S.ciLib.findIndex((x) => x.nome === b.nome); if (i >= 0) S.ciLib[i] = clone(b); else S.ciLib.push(clone(b)); }); mudou(true); } }, "recarregar do arquivo")),
-      tabelaEd(S.ciLib, CI_COLS, { remover: true, min: 1, re: true }));
+        h("button", { class: "mini", onclick: () => { const n = clone(FLY.ci(S)); let k = 1; while (L.some((x) => x.nome === `Novo CI ${k}`)) k++; n.nome = `Novo CI ${k}`; n.obs = ""; L.push(n); mudou(true); } }, "+ CI"),
+        h("button", { class: "mini", title: "Volta os CIs aos valores de js/dados/cis.js (mantém os acrescentados no projeto)", onclick: () => { CIS.forEach((b) => { const i = L.findIndex((x) => x.nome === b.nome); if (i >= 0) L[i] = clone(b); else L.push(clone(b)); }); mudou(true); } }, "recarregar do arquivo")),
+      h("div", { class: "tw" }, h("table", { class: "ed citab" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Parâmetro"), h("th"), L.map((c, i) => h("th", {},
+          h("div", { class: "row", style: "margin:0;gap:4px;flex-wrap:nowrap" }, h("input", { type: "text", class: "cin", value: c.nome, onchange: (e) => { const v = e.target.value.trim(); if (!v) return; if (S.ci === c.nome) S.ci = v; S.otim.cis = S.otim.cis.map((n) => (n === c.nome ? v : n)); c.nome = v; mudou(true); } }),
+            L.length > 1 ? h("button", { class: "mini", title: "remover " + c.nome, onclick: () => { if (!confirm("Remover " + c.nome + " da biblioteca do projeto?")) return; L.splice(i, 1); mudou(true); } }, "×") : null))))),
+        h("tbody", {}, CI_PAR.map(([k, t, u, d]) => h("tr", { title: d || "" }, h("td", {}, t), h("td", { class: "mut" }, u), L.map((c) => h("td", {}, inpCI(c, k)))))))));
     const cTV = card(h("span", { class: "row", style: "margin:0;width:100%" }, h("b", {}, "TVS do grampo"), h("span", { class: "sp1" }),
         h("button", { class: "mini", onclick: () => { S.tvsLib.push({ nome: "TVS", Vrwm: 150, Vbr: 185, Vc: 243, Ipp: 1.65, Pd: 1 }); mudou(true); } }, "+ TVS"),
         h("button", { class: "mini", title: "Volta a lista aos valores de js/dados/tvs.js (mantém os acrescentados no projeto)", onclick: () => { TVS.forEach((b) => { const i = S.tvsLib.findIndex((x) => x.nome === b.nome); if (i >= 0) S.tvsLib[i] = clone(b); else S.tvsLib.push(clone(b)); }); completar(S); mudou(true); } }, "recarregar do arquivo")),
-      tabelaEd(S.tvsLib, [{ k: "nome", t: "Nome", txt: 1, w: "110px" }, { k: "Vrwm", t: "V_RWM (V)" }, { k: "Vbr", t: "V_BR máx (V)" }, { k: "Vc", t: "V_C (V)" }, { k: "Ipp", t: "Ipp (A)" }, { k: "Pd", t: "Pd (W)" }], { remover: true, min: 1, re: true }));
-    pg.append(cCI, h("div", { style: "max-width:760px" }, cTV));
+      tabelaEd(S.tvsLib, [{ k: "nome", t: "Nome", txt: 1, w: "96px" }, { k: "Vrwm", t: "V_RWM (V)" }, { k: "Vbr", t: "V_BR máx (V)" }, { k: "Vc", t: "V_C (V)" }, { k: "Ipp", t: "Ipp (A)" }, { k: "Pd", t: "Pd (W)" }], { remover: true, min: 1, re: true }));
+    pg.appendChild(h("div", { class: "dbgrid" }, cCI, cTV));
   }
   // ---------- aba Gráficos ----------
   function renderGraficos() {
@@ -2191,7 +2370,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
 <li><b>Aba Projeto, à esquerda</b>: seções recolhíveis, iguais para o projeto manual e o ótimo: identificação (vai para o relatório), entrada, saídas (a primeira é a regulada pelo auxiliar; o ripple máximo de cada uma dimensiona C e ESR) com os pinos dos enrolamentos, parâmetros e limites do magnético.</li>
 <li><b>Projeto manual</b> (aba da direita): escolhas (CI, N1 com o N1 máx., Lp, TVS, resistores, Cout e ESR, cada um com o valor sugerido e <b>usar</b>) e o resultado, atualizado a cada mudança. <b>Otimizar magnético</b> pede à MagAPI os melhores magnéticos para as correntes do projeto; ao escolher um, as espiras inteiras e a dispersão dele entram no cálculo.</li>
 <li><b>Projeto ótimo</b> (aba da direita): faixas (mín. e máx. automáticos pela região viável, com fs ≥ fs mínima em Vin mín.; você escolhe o passo), CIs, TVS e pesos da varredura; varre N1, Lp e os CIs marcados com os TVS marcados, dimensiona Rcs, R_FB, R_start e os capacitores de saída, descarta o que falha nas verificações e pede o magnético de cada ponto (N1, Lp, CI) à MagAPI. Clicar num resultado (ou ↑ ↓ com a tabela em foco) o seleciona como <b>projeto de saída</b>, sem mexer no projeto manual; <b>Copiar para o projeto manual</b> traz os valores dele para as escolhas.</li>
-<li><b>Resumo</b>: tudo sobre o projeto de saída (o manual ou o ótimo selecionado). <b>Gráficos</b> e <b>Relatório</b> também usam o projeto de saída.</li>
+<li><b>Resumo</b>: tudo sobre o projeto de saída (o manual ou o ótimo selecionado), com o esquema elétrico desenhado com os valores do projeto; o esquema vai também para o relatório. <b>Gráficos</b> e <b>Relatório</b> também usam o projeto de saída.</li>
 <li><b>Tabelas</b>: bibliotecas de CIs (uma linha por CI) e TVS do projeto, com base em <code>js/dados/cis.js</code> e <code>js/dados/tvs.js</code>.</li>
 <li><b>Salvar</b> grava o projeto (.flyback.json); <b>JSON magnético</b> exporta as entradas para o otimizador de magnéticos.</li>
 </ol>`],
@@ -2215,10 +2394,10 @@ js/dados/tvs.js           biblioteca de TVS
 js/dados/padrao.js        projeto padrão
 js/calculo/flyback.js     modelo do flyback (sem tela)
 js/api/magapi.js          cliente da MagAPI
-js/ui/                    tela, gráficos, identidade e logo
+js/ui/                    tela, gráficos, esquema (esquema.js), identidade e logo
 js/relatorio/             gerador de PDF e relatório
 ferramentas/empacotar.py  gera dist/ com um HTML único</pre>`],
-      ["Limites do modelo", `<ul><li>Carga leve: abaixo de ~20–30 % o CI reduz fs e Ipk no modo CV, o que o modelo não inclui.</li><li>Dispersão sem magnético: % de Lp em Parâmetros.</li><li>Dados de CI não conferidos aparecem com aviso.</li></ul>`],
+      ["Limites do modelo", `<ul><li>Carga leve: abaixo de ~20–30 % o CI reduz fs e Ipk no modo CV, o que o modelo não inclui.</li><li>Dispersão sem magnético: % de Lp em Parâmetros.</li></ul>`],
     ];
     const pg = $("#p-help");
     pg.innerHTML = "";

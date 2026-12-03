@@ -113,6 +113,9 @@ function montaRelatorio(S, R) {
     [["Frequência de comutação (kHz)", nf(R.lo.fs / 1e3, 1), nf(R.hi.fs / 1e3, 1)], ["Vale de entrada em condução", R.lo.n, R.hi.n], ["Ipk do primário (A)", nf(R.lo.Ipk, 3), nf(R.hi.Ipk, 3)],
       ["Ton (µs)", nf(R.lo.Ton * 1e6, 2), nf(R.hi.Ton * 1e6, 2)], ["Tdem (µs)", nf(R.lo.Td * 1e6, 2), nf(R.hi.Td * 1e6, 2)], ["D / D2", `${nf(R.lo.D, 3)} / ${nf(R.lo.D2, 3)}`, `${nf(R.hi.D, 3)} / ${nf(R.hi.D2, 3)}`]]);
 
+  secao("Esquema");
+  grafico(ESQ.svg(S, R));
+
   secao("Enrolamentos (pior caso: Vin mínima, carga plena)");
   tabela([{ t: "Enrolamento", w: 30 }, { t: "Pinos", w: 26, a: "r" }, { t: "Np/Nx", w: 24, a: "r" }, { t: "Nx/Np", w: 24, a: "r" }, { t: "Espiras", w: 22, a: "r" }, { t: "Ipk (A)", w: 28, a: "r" }, { t: "Irms (A)", w: 28, a: "r" }],
     [[S.prim.nome, `${S.prim.pIni || "—"} → ${S.prim.pFim || "—"}`, "1", "1", R.esp ? R.esp[0] : "—", nf(R.pior.Ipk, 3), nf(R.Irms, 3)],
@@ -149,7 +152,6 @@ function montaRelatorio(S, R) {
     { negrito: (i) => i === 7 });
 
   secao("Verificações");
-  if (!R.ci.conferido) texto(`Os dados do ${R.ci.nome} na biblioteca não foram conferidos no datasheet.`, { color: "#8a5a00", size: 8 });
   tabela([{ t: "", w: 18 }, { t: "Verificação", w: 64 }, { t: "Valor", w: 36, a: "r" }, { t: "Limite", w: 64 }],
     R.chk.map((c) => [c.ok ? "OK" : "REVISAR", c.nome, c.valor, c.lim]),
     { cor: (i, k) => (k === 0 ? (R.chk[i].ok ? "#1f7a4d" : "#b42318") : INK), negrito: (i, k) => k === 0 });
