@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projeto de flyback PSR — GEDRE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/flyback.css">
+</head>
+<body>
+<div class="topbar">
+  <header>
+    <div class="brand"><span id="logoBox" class="logo" hidden><img id="logoImg" alt="logo"></span><span class="vsep"></span>
+      <div><h1>Projeto de flyback PSR</h1><div class="org" id="orgName"></div></div>
+    </div>
+    <div class="sp"></div>
+    <span id="apiSt" class="api" title="Conexão com o otimizador de magnéticos"><i></i><span>MagAPI</span></span>
+  </header>
+  <nav class="tabs"><button data-t="proj">Projeto</button><button data-t="res">Resumo</button><button data-t="graf">Gráficos</button><button data-t="ident">Relatório</button><button data-t="db">Tabelas</button><button data-t="help">Ajuda</button><button data-t="about">Sobre</button></nav>
+</div>
+<input type="file" id="arq" accept=".json,application/json" hidden>
+<section class="pane" id="p-proj" hidden><div class="wrap"><div class="lcol" id="esq"></div><div id="dir"></div></div></section>
+<section class="pane" id="p-res" hidden></section>
+<section class="pane" id="p-graf" hidden></section>
+<section class="pane" id="p-db" hidden></section>
+<section class="pane" id="p-ident" hidden></section>
+<section class="pane" id="p-help" hidden></section>
+<section class="pane" id="p-about" hidden></section>
+<div id="toast" role="status"></div>
+<!-- dados -->
+<script src="js/dados/cis.js"></script>
+<script src="js/dados/tvs.js"></script>
+<script src="js/dados/padrao.js"></script>
+<!-- cálculo (sem tela) -->
+<script src="js/calculo/flyback.js"></script>
+<!-- MagAPI (otimizador de magnéticos por iframe) -->
+<script src="js/api/magapi.js"></script>
+<!-- relatório (PDF próprio, sem bibliotecas) -->
+<script src="js/relatorio/pdf.js"></script>
+<!-- tela -->
+<script src="js/ui/logo_gedre.js"></script>
+<script src="js/ui/identidade.js"></script>
+<script src="js/ui/graficos.js"></script>
+<script src="js/relatorio/relatorio.js"></script>
+<script src="js/versao.js"></script>
+<script src="js/ui/interface.js"></script>
+</body>
+</html>
