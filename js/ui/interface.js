@@ -540,7 +540,7 @@
   async function otimizarTudo(usarMag) {
     if (OT.rodando) { OT.parar = true; return; }
     if (OT.cand.includes(SAI)) SAI = null;
-    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0, diag: { pontos: 0, semMag: 0, comMag: 0, descartes: {}, reprov: {}, nReprov: 0 } };
+    OT = { cand: [], rodando: true, parar: false, msg: "", falhas: 0, diag: { pontos: 0, semMag: 0, comMag: 0, descartes: {}, reprov: {}, nReprov: 0, foraAP: 0 } };
     const o = S.otim, prog = (f, t) => { const p = $("#otProg"); if (p) p.firstChild.style.width = (f * 100).toFixed(1) + "%"; const m = $("#otMsg"); if (m) m.textContent = t; };
     if (o.auto) limitesAuto();
     const cisC = S.ciLib.filter((c) => o.cis.includes(c.nome)), tvsC = S.tvsLib.filter((t) => o.tvs.includes(t.nome));
@@ -568,11 +568,22 @@
       pontuar();
       return fim(`${grupos.length} de ${total} pontos (N1, Lp, CI) viáveis; ${OT.cand.length} combinações com TVS, sem magnético.`);
     }
-    // pré-seleção quando há pontos demais: nota analítica (energia no lugar do volume)
-    let lista = grupos;
-    if (grupos.length > o.maxPontos) {
-      const tmp = []; grupos.forEach((g) => g.vars.forEach((v) => tmp.push({ g, x: v.x, R: v.R, mag: null, energia: g.energia })));
+    // área-produto exigida em cada ponto (Ae·Aw ≥ Lp·Ipk·ΣIrms_ref/(B·J·ku)), comparada à dos núcleos marcados:
+    // pontos que não cabem em nenhum núcleo não vão à MagAPI
+    const ku = 0.2, Bm = S.mag.Bmax, Jm = S.mag.J * 1e6;
+    grupos.forEach((g) => { const r = g.vars[0].R; const Iref = r.Irms + r.sec.reduce((a, q, i) => a + q.irms / r.Nk[i], 0) + r.auxI.irms / r.Na; g.ap = ((g.Lp * 1e-6 * r.pior.Ipk * Iref) / (Bm * Jm * ku)) * 1e12; });
+    const nucs = catalogo ? catalogo.nucleos.filter((c) => S.mag.cores.includes(c.nome) && c.Ae_mm2 && c.b_mm && c.h_mm) : [];
+    const apMax = nucs.length ? Math.max(...nucs.map((c) => c.Ae_mm2 * c.b_mm * c.h_mm)) : Infinity;
+    let cabem = grupos.filter((g) => g.ap <= 1.3 * apMax);
+    OT.diag.foraAP = grupos.length - cabem.length;
+    if (!cabem.length) cabem = grupos.slice().sort((a, b) => a.ap - b.ap);
+    // pré-seleção quando há pontos demais: nota analítica (área-produto no lugar do volume)
+    let lista = cabem;
+    if (cabem.length > o.maxPontos) {
+      const tmp = []; cabem.forEach((g) => g.vars.forEach((v) => tmp.push({ g, x: v.x, R: v.R, mag: null, energia: g.ap })));
+      const w0 = o.pesos.volume; if (!(w0 > 0)) o.pesos.volume = 0.5;
       OT.cand = tmp; OT.cand.forEach((c) => (c.m = metricas(c))); pontuar();
+      o.pesos.volume = w0;
       const vistos = new Set(); lista = [];
       for (const c of OT.cand) { if (!vistos.has(c.g)) { vistos.add(c.g); lista.push(c.g); } if (lista.length >= o.maxPontos) break; }
       OT.cand = [];
@@ -607,7 +618,7 @@
     }
     OT.cand.forEach((c) => (c.m = metricas(c)));
     pontuar();
-    fim(`${grupos.length} de ${total} pontos (N1, Lp, CI) viáveis${lista.length < grupos.length ? `, ${lista.length} pré-selecionados` : ""}; ${OT.cand.length} projetos completos em ${fx((Date.now() - t0) / 1000, 0)} s${OT.parar ? " (interrompido)" : ""}${OT.falhas ? `; ${OT.falhas} consultas com erro` : ""}.`);
+    fim(`${grupos.length} de ${total} pontos (N1, Lp, CI) viáveis${OT.diag.foraAP ? `, ${grupos.length - OT.diag.foraAP} cabem nos núcleos` : ""}${lista.length < grupos.length - OT.diag.foraAP ? `, ${lista.length} pré-selecionados` : ""}; ${OT.cand.length} projetos completos em ${fx((Date.now() - t0) / 1000, 0)} s${OT.parar ? " (interrompido)" : ""}${OT.falhas ? `; ${OT.falhas} consultas com erro` : ""}.`);
   }
   // clicar num resultado: vira o projeto de saída (Resumo, Gráficos, Relatório). O projeto manual não muda.
   function selecionar(c) {
@@ -659,6 +670,7 @@
   function avisoSemResultado() {
     const D = OT.diag, top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(", ");
     const it = [];
+    if (D.foraAP) it.push(`${D.foraAP} pontos (N1, Lp, CI) descartados antes da MagAPI por não caberem nos núcleos marcados (área-produto estimada).`);
     if (D.semMag) it.push(`${D.semMag} de ${D.pontos} pontos sem magnético viável na MagAPI` + (Object.keys(D.descartes).length ? ` — descartes: ${top(D.descartes)}` : "") + ". Amplie núcleos e materiais ou relaxe B, J, ΔT e dispersão na seção Magnético.");
     if (OT.falhas) it.push(`${OT.falhas} consultas à MagAPI com erro.`);
     if (D.nReprov) it.push(`${D.nReprov} combinações com magnético reprovadas no projeto completo — ${top(D.reprov)}.`);
