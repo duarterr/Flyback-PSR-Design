@@ -143,8 +143,8 @@ const FLY = (() => {
     const tau = (p.tauC ?? 20) * 1e-6;
     const out = so.map((o, i) => {
       const cap = (Array.isArray(x.cout) && x.cout[i]) || o;
-      let Q = 0, ipkM = 0;
-      varre.forEach((op) => { const ip = (2 * o.I) / op.D2, td = op.Td; Q = Math.max(Q, ((ip - o.I) ** 2 * td) / (2 * ip)); ipkM = Math.max(ipkM, ip); });
+      let Q = 0, ipkM = 0, irmsM = 0;
+      varre.forEach((op) => { const ip = (2 * o.I) / op.D2, td = op.Td; Q = Math.max(Q, ((ip - o.I) ** 2 * td) / (2 * ip)); ipkM = Math.max(ipkM, ip); irmsM = Math.max(irmsM, ip * Math.sqrt(op.D2 / 3)); });
       const dV = (o.dV > 0 ? o.dV : 10 * o.V) * 1e-3;
       const C = cap.C * 1e-6, ESR = cap.ESR * 1e-3;
       const CminTec = ((Q + ipkM * tau) / dV) * 1e6;
@@ -152,6 +152,8 @@ const FLY = (() => {
       return {
         nome: o.nome, Vo: Vo[i], N: Nk[i], ipk: sec[i].ipk, irms: sec[i].irms, iac: sec[i].iac,
         Vrev: o.V + E.Vmax / Nk[i], VrrmMin: p.kdio * (o.V + E.Vmax / Nk[i]),
+        // diodo: média = Io; pico e rms no pior caso da faixa de Vin (carga plena); dissipação ≈ Vf·Io
+        dio: { med: o.I, pk: ipkM, rms: irmsM, P: o.Vf * o.I },
         C: cap.C, ESR: cap.ESR, dVspec: dV * 1e3, Q, ipkM,
         Cmin: folga > 0 ? (Q / folga) * 1e6 : Infinity,          // para a ESR escolhida
         ESRmax: Math.max(((dV - Q / C) / ipkM) * 1e3, 0),        // para o C escolhido
@@ -162,6 +164,8 @@ const FLY = (() => {
       };
     });
     const VrevAux = VDD + E.Vmax / Na;
+    const dioAux = { med: Iaux, pk: 0, rms: 0, P: a.Vf * Iaux };
+    varre.forEach((op) => { const ip = (2 * Iaux) / op.D2; dioAux.pk = Math.max(dioAux.pk, ip); dioAux.rms = Math.max(dioAux.rms, ip * Math.sqrt(op.D2 / 3)); });
 
     // verificações
     const chk = [];
@@ -188,7 +192,7 @@ const FLY = (() => {
     const okCap = chk.filter((k) => k.nome.includes("ripple")).every((k) => k.ok);
     return {
       x: { ...x, N1, ci: c.nome }, ci: c, tvs: tv, Vor, N1, Nk, Na, VDD, Vo, esp, cargas: L, Pin, lo, hi, pior, varre,
-      Irms, sec, auxI, out, VrevAux,
+      Irms, sec, auxI, out, VrevAux, dioAux,
       Rpk, Rcc, RcsSug, Rcs, Iocp, margOcp, Icc, Prcs,
       Vaux, RhiSug, Rhi, Vo1fb, Vfbn, Ifbn, RstSug, Rst, tst, Pst,
       Llk: LlkH * 1e6, Rd, Vc, mult, Ptvs, Vsw, Pcond, Pcap, Pdio, Pmag, Pperdas, etaEst,
@@ -208,9 +212,25 @@ const FLY = (() => {
     return { cargas: cargasF, linhas };
   }
 
+  // lista de AWGs disponíveis a partir de texto: "22-29, 34, 37" → [22..29, 34, 37] (vazio = todos da faixa)
+  function awgsDisp(txt) {
+    const s = new Set();
+    String(txt || "").split(/[,;\s]+/).forEach((t) => {
+      const m = t.match(/^(\d+)(?:-(\d+))?$/);
+      if (!m) return;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for (let k = Math.min(a, b); k <= Math.max(a, b); k++) s.add(k);
+    });
+    return [...s].sort((x, y) => x - y);
+  }
+
   // entradas da MagAPI (mesmo formato do .json do otimizador de magnéticos)
   function entradasMag(S, R, extra = {}) {
     const m = S.mag, so = S.saidas, a = S.aux;
+    // com lista de AWGs disponíveis: vai em opt.awgs (MagAPI que aceita lista) e a faixa vai do menor ao maior
+    //  da lista (MagAPI antiga, que ignora opt.awgs; aí MAG.otimizarDisp troca os fios fora da lista)
+    const disp = awgsDisp(m.awgs);
+    const awgMin = disp.length ? disp[0] : m.awgMin, awgMax = disp.length ? disp[disp.length - 1] : m.awgMax;
     const allow = (sec) => ({ E: 1, ...(m.litz ? { L: 1 } : {}), ...(sec && m.tiw ? { T: 1 } : {}) });
     const usaEsp = extra.espiras && R.esp;
     const N = usaEsp ? R.esp.slice() : [1, ...R.Nk.map((n) => 1 / n), 1 / R.Na];
@@ -225,7 +245,7 @@ const FLY = (() => {
       op: { f: +(R.lo.fs / 1e3).toFixed(2), L: +R.x.Lp, T: m.T, Tcore: m.Tcore, NH: m.NH, fluxo: "corrente", V: S.entrada.Vmin, formaV: "quad2" },
       wind,
       tgt: { Bmax: m.Bmax, J: m.J, dT: m.dT, Llk: m.LlkMax, LlkReq: false, gapMax: m.gapMax },
-      opt: { tolS: m.tol, tolA: m.tol, awgMin: m.awgMin, awgMax: m.awgMax, npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
+      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
       ...(extra.mag ? restringir(extra.mag, wind) : {}),
@@ -243,6 +263,6 @@ const FLY = (() => {
     };
   }
 
-  return { ponto, projetar, mapa, entradasMag, lpSugerida, cargas, ci };
+  return { ponto, projetar, mapa, entradasMag, awgsDisp, lpSugerida, cargas, ci };
 })();
 if (typeof module !== "undefined") module.exports = FLY;

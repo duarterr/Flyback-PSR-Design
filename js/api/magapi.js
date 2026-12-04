@@ -56,5 +56,58 @@ const MAG = {
   },
   async otimizar(entradas, opcoes = {}) { await this._ini; return this._req("otimizar", { entradas, opcoes }); },
   async avaliar(entradas, magnetico) { await this._ini; return this._req("avaliar", { entradas, magnetico }, 30000); },
+  // otimizar só com os AWGs disponíveis. A MagAPI nova aceita a lista (opt.awgs, mandada por FLY.entradasMag)
+  //  e já devolve só fios da lista; aqui fica a reserva para a MagAPI antiga, que só aceita faixa: pede mais projetos, mantém os
+  //  que já usam fios da lista e, nos outros, troca cada fio redondo fora da lista pelos da lista com seção
+  //  para J máx. e tamanho mais parecido (até 3 por enrolamento), reavaliando cada combinação na MagAPI;
+  //  fica a combinação viável de menor perda. Sem lista (awgs vazio), é o otimizar comum.
+  async otimizarDisp(entradas, opcoes, awgs, J, npMax) {
+    if (!awgs || !awgs.length) return this.otimizar(entradas, opcoes);
+    const max = opcoes.max > 0 ? opcoes.max : 10;
+    const r = await this.otimizar(entradas, { ...opcoes, max: Math.max(4 * max, 30) });
+    if (!r.ok || !(r.projetos || []).length) return r;
+    const disp = new Set(awgs);
+    const dcu = (a) => 0.127 * Math.pow(92, (36 - a) / 39);   // mm
+    const dext = (a) => 1.07 * dcu(a) + 0.02;                   // mm, esmalte grau 1 (aprox.)
+    const fora = (f) => f.tipo === "round" && !disp.has(+f.awg);
+    const lista = [], vistos = new Set();
+    let trocados = 0, avaliacoes = 0;
+    const chaves = new Set();   // um por núcleo, material, espiras e arranjo (o primeiro é o mais bem classificado)
+    const chave = (m) => [m.nucleo, m.material, m.N.join(":"), m.arranjo].join("|");
+    for (const p of r.projetos) {
+      if (lista.length >= max) break;
+      const mg = p.magnetico;
+      if (chaves.has(chave(mg))) continue;
+      if (!mg.fios.some(fora)) { if (!r.proximos) { lista.push(p); chaves.add(chave(mg)); } continue; }
+      const opcs = mg.fios.map((f, i) => {
+        if (!fora(f)) return [f];
+        const Areq = p.enrolamentos[i].Irms_A / J, w0 = f.npar * dext(f.awg), h0 = dext(f.awg), c = [];
+        awgs.forEach((a) => {
+          for (let n = 1; n <= npMax; n++) {
+            if ((n * Math.PI * dcu(a) ** 2) / 4 < Areq) continue;
+            c.push({ f: { tipo: "round", awg: a, npar: n }, s: Math.max((n * dext(a)) / w0, dext(a) / h0) + 0.02 * n });
+            break;
+          }
+        });
+        return c.sort((x, y) => x.s - y.s).slice(0, 3).map((x) => x.f);
+      });
+      if (opcs.some((o) => !o.length)) continue;
+      let melhor = null;
+      const combos = opcs.reduce((acc, o) => acc.flatMap((a) => o.map((f) => [...a, f])), [[]]);
+      for (const fios of combos) {
+        const m2 = { ...mg, fios };
+        const k = JSON.stringify(m2);
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        avaliacoes++;
+        try {
+          const a = await this.avaliar(entradas, m2);
+          if (a && a.ok && a.projeto && a.projeto.viavel && (!melhor || a.projeto.Ptot_W < melhor.Ptot_W)) melhor = a.projeto;
+        } catch {}
+      }
+      if (melhor) { lista.push(melhor); chaves.add(chave(melhor.magnetico)); trocados++; }
+    }
+    return { ...r, viaveis: lista.length, proximos: false, projetos: lista, trocados, avaliacoes, viaveisFaixa: r.proximos ? 0 : r.viaveis };
+  },
   async catalogo(entradas) { await this._ini; return this._req("catalogo", { entradas: entradas || {} }, 30000); },
 };

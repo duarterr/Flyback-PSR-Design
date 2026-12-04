@@ -18,7 +18,7 @@ const FLY_DEF = {
   tvsLib: JSON.parse(JSON.stringify(TVS)),
   par: { Cd: 100, kder: 0.9, kcs: 0.9, kccm: 1.15, ocpMin: 0.1, ocpMax: 0.35, Rlo: 10, Cvdd: 4.7, tst: 1, klk: 1, fsAlvo: 75, kvrwm: 1.3, kdio: 1.3, kPd: 0.5, tauC: 20 },
   manual: { N1: 3.1739, Lp: 600, Rcs: 0.47, Rhi: 69.8, Rst: 1000, tvs: "SMAJ120A", espiras: null, mag: null },
-  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
+  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, awgs: "", litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
   otim: {
     N1: { min: 2.4, max: 4.0, passo: 0.2 }, Lp: { min: 200, max: 1000, passo: 50 }, tvs: TVS.map((t) => t.nome), cis: ["GP8632SG"], auto: true, fsMin: 40,
     magPorPonto: 3, maxPontos: 120,

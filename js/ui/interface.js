@@ -356,6 +356,8 @@
         campoG("ΔT máx.", "mag.dT", "°C"), campoG("Tol. espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
         campoG("Fios em paralelo", "mag.npMax"), campoG("Fios candidatos", "mag.K", "", { dica: "Candidatos de fio por enrolamento" }),
         campoG("AWG mín.", "mag.awgMin"), campoG("AWG máx.", "mag.awgMax"),
+        h("label", { class: "fld ff", title: "Lista dos AWGs que há para enrolar, como 22-29, 34, 37. Vazio: todos de AWG mín. a AWG máx. Com lista, a faixa pedida à MagAPI vai do menor ao maior da lista e os fios fora dela são trocados pelos da lista (cada troca é reavaliada na MagAPI)." },
+          h("span", { class: "fl" }, "AWGs disponíveis"), h("input", { type: "text", placeholder: "todos da faixa", value: S.mag.awgs || "", onchange: (e) => { S.mag.awgs = e.target.value.trim(); salvarLocal(); } })),
         campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
         campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
       h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
@@ -398,9 +400,12 @@
           ["R_start / partida / dissipação", `${fx(Rx.Rst, 0)} kΩ / ${isFinite(Rx.tst) ? fx(Rx.tst, 2) + " s" : "não parte"} / ${fx(Rx.Pst, 3)} W`], ["TVS / V_C estimado", `${Rx.tvs ? Rx.tvs.nome : "—"} / ${fx(Rx.Vc, 0)} V`],
           ["Tensão máx. na chave", fx(Rx.Vsw, 0) + " V"], ["Diodo de bloqueio (Vrrm mín.)", fx(1.2 * (Sx.entrada.Vmax + Rx.Vor), 0) + " V"]]),
         h("h3", {}, "Diodos"),
-        h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("Vo (espiras)", 1), th("Vrev", 1), th("Vrrm mín.", 1))),
-          h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, fx(q.Vo, 2) + " V"), h("td", { class: "n" }, fx(q.Vrev, 0) + " V"), h("td", { class: "n" }, fx(q.VrrmMin, 0) + " V"))),
-            h("tr", {}, h("td", {}, Sx.aux.nome), h("td", { class: "n" }, fx(Rx.VDD, 2) + " V"), h("td", { class: "n" }, fx(Rx.VrevAux, 0) + " V"), h("td", { class: "n" }, fx(Sx.par.kdio * Rx.VrevAux, 0) + " V"))))),
+        h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("Vo (espiras)", 1), th("Vrev", 1), th("Vrrm mín.", 1), th("I média", 1), th("I pico", 1), th("I rms", 1), th("P ≈ Vf·I", 1))),
+          h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, fx(q.Vo, 2) + " V"), h("td", { class: "n" }, fx(q.Vrev, 0) + " V"), h("td", { class: "n" }, fx(q.VrrmMin, 0) + " V"),
+            h("td", { class: "n" }, fx(q.dio.med, 3) + " A"), h("td", { class: "n" }, fx(q.dio.pk, 2) + " A"), h("td", { class: "n" }, fx(q.dio.rms, 2) + " A"), h("td", { class: "n" }, fx(q.dio.P, 3) + " W"))),
+            h("tr", {}, h("td", {}, Sx.aux.nome), h("td", { class: "n" }, fx(Rx.VDD, 2) + " V"), h("td", { class: "n" }, fx(Rx.VrevAux, 0) + " V"), h("td", { class: "n" }, fx(Sx.par.kdio * Rx.VrevAux, 0) + " V"),
+              h("td", { class: "n" }, fx(Rx.dioAux.med, 3) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.pk, 2) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.rms, 2) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.P, 3) + " W")))),
+        h("p", { class: "muted", style: "margin-top:6px" }, "Corrente de pico e rms dos diodos no pior caso da faixa de Vin, com carga plena; média = corrente da saída. Diodo de bloqueio do grampo: pico = Ipk do primário (" + fx(Rx.pior.Ipk, 2) + " A).")),
       h("div", { class: "card" }, h("h2", {}, "Capacitores de saída"),
         h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("C / ESR", 1), th("Ripple C + ESR", 1), th("Máx.", 1), th("I rms", 1))),
           h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, `${fx(q.C, 0)} µF / ${fx(q.ESR, 0)} mΩ`),
@@ -442,10 +447,11 @@
     if (b) b.disabled = true; magMsg = "Consultando a MagAPI…"; const e0 = $("#magMsg"); if (e0) e0.textContent = magMsg;
     try {
       const Rb = FLY.projetar(S, { ...S.manual, espiras: null, mag: null });
-      const r = await MAG.otimizar(FLY.entradasMag(S, Rb), { max: S.mag.maxProj });
+      const disp = FLY.awgsDisp(S.mag.awgs);
+      const r = await MAG.otimizarDisp(FLY.entradasMag(S, Rb), { max: S.mag.maxProj }, disp, S.mag.J, S.mag.npMax);
       if (!r.ok) throw new Error(r.erro || "erro na MagAPI");
       magLista = r.projetos || [];
-      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
+      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : disp.length ? `Nenhum magnético viável só com os AWGs disponíveis (${r.viaveisFaixa || 0} viáveis com a faixa toda).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s${r.trocados ? ` (${r.trocados} com os fios trocados pelos disponíveis)` : ""}; clique para trocar.`;
       if (!r.viaveis) magMsg += " Descartes: " + Object.entries(r.descartes || {}).map(([k, v]) => `${k} ${v}`).join(", ");
       if (r.viaveis && magLista.length && !r.proximos) { S.manual.magFalha = null; escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]); }
       else { S.manual.magFalha = magLista.length ? "nenhum viável (há próximos)" : "nenhum viável"; mudou(); }
@@ -639,7 +645,7 @@
       const eta = i ? ((Date.now() - t0) / i) * (lista.length - i) / 1000 : 0;
       prog(i / lista.length, `Magnético ${i + 1}/${lista.length}: ${g.ci}, N1 ${fx(g.N1, 2)}, Lp ${g.Lp} µH${i ? ` · faltam ~${Math.ceil(eta)} s` : ""} · ${OT.cand.length} candidatos`);
       try {
-        const r = await MAG.otimizar(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto });
+        const r = await MAG.otimizarDisp(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto }, FLY.awgsDisp(S.mag.awgs), S.mag.J, S.mag.npMax);
         const D = OT.diag; D.pontos++;
         if (!r.ok) { OT.falhas++; continue; }
         if (r.proximos || !(r.projetos || []).some((m) => m.viavel)) { D.semMag++; Object.entries(r.descartes || {}).forEach(([k, v]) => (D.descartes[k] = (D.descartes[k] || 0) + v)); continue; }

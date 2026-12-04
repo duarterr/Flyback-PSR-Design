@@ -571,7 +571,7 @@ const FLY_DEF = {
   tvsLib: JSON.parse(JSON.stringify(TVS)),
   par: { Cd: 100, kder: 0.9, kcs: 0.9, kccm: 1.15, ocpMin: 0.1, ocpMax: 0.35, Rlo: 10, Cvdd: 4.7, tst: 1, klk: 1, fsAlvo: 75, kvrwm: 1.3, kdio: 1.3, kPd: 0.5, tauC: 20 },
   manual: { N1: 3.1739, Lp: 600, Rcs: 0.47, Rhi: 69.8, Rst: 1000, tvs: "SMAJ120A", espiras: null, mag: null },
-  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
+  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, awgs: "", litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
   otim: {
     N1: { min: 2.4, max: 4.0, passo: 0.2 }, Lp: { min: 200, max: 1000, passo: 50 }, tvs: TVS.map((t) => t.nome), cis: ["GP8632SG"], auto: true, fsMin: 40,
     magPorPonto: 3, maxPontos: 120,
@@ -727,8 +727,8 @@ const FLY = (() => {
     const tau = (p.tauC ?? 20) * 1e-6;
     const out = so.map((o, i) => {
       const cap = (Array.isArray(x.cout) && x.cout[i]) || o;
-      let Q = 0, ipkM = 0;
-      varre.forEach((op) => { const ip = (2 * o.I) / op.D2, td = op.Td; Q = Math.max(Q, ((ip - o.I) ** 2 * td) / (2 * ip)); ipkM = Math.max(ipkM, ip); });
+      let Q = 0, ipkM = 0, irmsM = 0;
+      varre.forEach((op) => { const ip = (2 * o.I) / op.D2, td = op.Td; Q = Math.max(Q, ((ip - o.I) ** 2 * td) / (2 * ip)); ipkM = Math.max(ipkM, ip); irmsM = Math.max(irmsM, ip * Math.sqrt(op.D2 / 3)); });
       const dV = (o.dV > 0 ? o.dV : 10 * o.V) * 1e-3;
       const C = cap.C * 1e-6, ESR = cap.ESR * 1e-3;
       const CminTec = ((Q + ipkM * tau) / dV) * 1e6;
@@ -736,6 +736,8 @@ const FLY = (() => {
       return {
         nome: o.nome, Vo: Vo[i], N: Nk[i], ipk: sec[i].ipk, irms: sec[i].irms, iac: sec[i].iac,
         Vrev: o.V + E.Vmax / Nk[i], VrrmMin: p.kdio * (o.V + E.Vmax / Nk[i]),
+        // diodo: média = Io; pico e rms no pior caso da faixa de Vin (carga plena); dissipação ≈ Vf·Io
+        dio: { med: o.I, pk: ipkM, rms: irmsM, P: o.Vf * o.I },
         C: cap.C, ESR: cap.ESR, dVspec: dV * 1e3, Q, ipkM,
         Cmin: folga > 0 ? (Q / folga) * 1e6 : Infinity,          // para a ESR escolhida
         ESRmax: Math.max(((dV - Q / C) / ipkM) * 1e3, 0),        // para o C escolhido
@@ -746,6 +748,8 @@ const FLY = (() => {
       };
     });
     const VrevAux = VDD + E.Vmax / Na;
+    const dioAux = { med: Iaux, pk: 0, rms: 0, P: a.Vf * Iaux };
+    varre.forEach((op) => { const ip = (2 * Iaux) / op.D2; dioAux.pk = Math.max(dioAux.pk, ip); dioAux.rms = Math.max(dioAux.rms, ip * Math.sqrt(op.D2 / 3)); });
 
     // verificações
     const chk = [];
@@ -772,7 +776,7 @@ const FLY = (() => {
     const okCap = chk.filter((k) => k.nome.includes("ripple")).every((k) => k.ok);
     return {
       x: { ...x, N1, ci: c.nome }, ci: c, tvs: tv, Vor, N1, Nk, Na, VDD, Vo, esp, cargas: L, Pin, lo, hi, pior, varre,
-      Irms, sec, auxI, out, VrevAux,
+      Irms, sec, auxI, out, VrevAux, dioAux,
       Rpk, Rcc, RcsSug, Rcs, Iocp, margOcp, Icc, Prcs,
       Vaux, RhiSug, Rhi, Vo1fb, Vfbn, Ifbn, RstSug, Rst, tst, Pst,
       Llk: LlkH * 1e6, Rd, Vc, mult, Ptvs, Vsw, Pcond, Pcap, Pdio, Pmag, Pperdas, etaEst,
@@ -792,9 +796,25 @@ const FLY = (() => {
     return { cargas: cargasF, linhas };
   }
 
+  // lista de AWGs disponíveis a partir de texto: "22-29, 34, 37" → [22..29, 34, 37] (vazio = todos da faixa)
+  function awgsDisp(txt) {
+    const s = new Set();
+    String(txt || "").split(/[,;\s]+/).forEach((t) => {
+      const m = t.match(/^(\d+)(?:-(\d+))?$/);
+      if (!m) return;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for (let k = Math.min(a, b); k <= Math.max(a, b); k++) s.add(k);
+    });
+    return [...s].sort((x, y) => x - y);
+  }
+
   // entradas da MagAPI (mesmo formato do .json do otimizador de magnéticos)
   function entradasMag(S, R, extra = {}) {
     const m = S.mag, so = S.saidas, a = S.aux;
+    // com lista de AWGs disponíveis: vai em opt.awgs (MagAPI que aceita lista) e a faixa vai do menor ao maior
+    //  da lista (MagAPI antiga, que ignora opt.awgs; aí MAG.otimizarDisp troca os fios fora da lista)
+    const disp = awgsDisp(m.awgs);
+    const awgMin = disp.length ? disp[0] : m.awgMin, awgMax = disp.length ? disp[disp.length - 1] : m.awgMax;
     const allow = (sec) => ({ E: 1, ...(m.litz ? { L: 1 } : {}), ...(sec && m.tiw ? { T: 1 } : {}) });
     const usaEsp = extra.espiras && R.esp;
     const N = usaEsp ? R.esp.slice() : [1, ...R.Nk.map((n) => 1 / n), 1 / R.Na];
@@ -809,7 +829,7 @@ const FLY = (() => {
       op: { f: +(R.lo.fs / 1e3).toFixed(2), L: +R.x.Lp, T: m.T, Tcore: m.Tcore, NH: m.NH, fluxo: "corrente", V: S.entrada.Vmin, formaV: "quad2" },
       wind,
       tgt: { Bmax: m.Bmax, J: m.J, dT: m.dT, Llk: m.LlkMax, LlkReq: false, gapMax: m.gapMax },
-      opt: { tolS: m.tol, tolA: m.tol, awgMin: m.awgMin, awgMax: m.awgMax, npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
+      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
       ...(extra.mag ? restringir(extra.mag, wind) : {}),
@@ -827,7 +847,7 @@ const FLY = (() => {
     };
   }
 
-  return { ponto, projetar, mapa, entradasMag, lpSugerida, cargas, ci };
+  return { ponto, projetar, mapa, entradasMag, awgsDisp, lpSugerida, cargas, ci };
 })();
 if (typeof module !== "undefined") module.exports = FLY;
 
@@ -892,6 +912,59 @@ const MAG = {
   },
   async otimizar(entradas, opcoes = {}) { await this._ini; return this._req("otimizar", { entradas, opcoes }); },
   async avaliar(entradas, magnetico) { await this._ini; return this._req("avaliar", { entradas, magnetico }, 30000); },
+  // otimizar só com os AWGs disponíveis. A MagAPI nova aceita a lista (opt.awgs, mandada por FLY.entradasMag)
+  //  e já devolve só fios da lista; aqui fica a reserva para a MagAPI antiga, que só aceita faixa: pede mais projetos, mantém os
+  //  que já usam fios da lista e, nos outros, troca cada fio redondo fora da lista pelos da lista com seção
+  //  para J máx. e tamanho mais parecido (até 3 por enrolamento), reavaliando cada combinação na MagAPI;
+  //  fica a combinação viável de menor perda. Sem lista (awgs vazio), é o otimizar comum.
+  async otimizarDisp(entradas, opcoes, awgs, J, npMax) {
+    if (!awgs || !awgs.length) return this.otimizar(entradas, opcoes);
+    const max = opcoes.max > 0 ? opcoes.max : 10;
+    const r = await this.otimizar(entradas, { ...opcoes, max: Math.max(4 * max, 30) });
+    if (!r.ok || !(r.projetos || []).length) return r;
+    const disp = new Set(awgs);
+    const dcu = (a) => 0.127 * Math.pow(92, (36 - a) / 39);   // mm
+    const dext = (a) => 1.07 * dcu(a) + 0.02;                   // mm, esmalte grau 1 (aprox.)
+    const fora = (f) => f.tipo === "round" && !disp.has(+f.awg);
+    const lista = [], vistos = new Set();
+    let trocados = 0, avaliacoes = 0;
+    const chaves = new Set();   // um por núcleo, material, espiras e arranjo (o primeiro é o mais bem classificado)
+    const chave = (m) => [m.nucleo, m.material, m.N.join(":"), m.arranjo].join("|");
+    for (const p of r.projetos) {
+      if (lista.length >= max) break;
+      const mg = p.magnetico;
+      if (chaves.has(chave(mg))) continue;
+      if (!mg.fios.some(fora)) { if (!r.proximos) { lista.push(p); chaves.add(chave(mg)); } continue; }
+      const opcs = mg.fios.map((f, i) => {
+        if (!fora(f)) return [f];
+        const Areq = p.enrolamentos[i].Irms_A / J, w0 = f.npar * dext(f.awg), h0 = dext(f.awg), c = [];
+        awgs.forEach((a) => {
+          for (let n = 1; n <= npMax; n++) {
+            if ((n * Math.PI * dcu(a) ** 2) / 4 < Areq) continue;
+            c.push({ f: { tipo: "round", awg: a, npar: n }, s: Math.max((n * dext(a)) / w0, dext(a) / h0) + 0.02 * n });
+            break;
+          }
+        });
+        return c.sort((x, y) => x.s - y.s).slice(0, 3).map((x) => x.f);
+      });
+      if (opcs.some((o) => !o.length)) continue;
+      let melhor = null;
+      const combos = opcs.reduce((acc, o) => acc.flatMap((a) => o.map((f) => [...a, f])), [[]]);
+      for (const fios of combos) {
+        const m2 = { ...mg, fios };
+        const k = JSON.stringify(m2);
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        avaliacoes++;
+        try {
+          const a = await this.avaliar(entradas, m2);
+          if (a && a.ok && a.projeto && a.projeto.viavel && (!melhor || a.projeto.Ptot_W < melhor.Ptot_W)) melhor = a.projeto;
+        } catch {}
+      }
+      if (melhor) { lista.push(melhor); chaves.add(chave(melhor.magnetico)); trocados++; }
+    }
+    return { ...r, viaveis: lista.length, proximos: false, projetos: lista, trocados, avaliacoes, viaveisFaixa: r.proximos ? 0 : r.viaveis };
+  },
   async catalogo(entradas) { await this._ini; return this._req("catalogo", { entradas: entradas || {} }, 30000); },
 };
 
@@ -1541,9 +1614,11 @@ function montaRelatorio(S, R) {
   pares([["Corrente no OCP", `${nf(R.Iocp, 3)} A`], ["Margem até o OCP", `${nf(R.margOcp * 100, 0)} %`], ["Corrente do CC (ref. saída 1)", R.Icc ? `${nf(R.Icc, 2)} A` : "pino CC"],
     ["Vo1 pelo divisor do FB", `${nf(R.Vo1fb, 2)} V`], ["Partida em Vin mín.", isFinite(R.tst) ? `${nf(R.tst, 2)} s` : "não parte"], ["Dissipação em R_start", `${nf(R.Pst, 3)} W`],
     ["Grampeamento estimado V_C", `${nf(R.Vc, 0)} V`], ["Tensão máx. na chave", `${nf(R.Vsw, 0)} V`], ["Tensão no FB na condução", `${nf(R.Vfbn, 1)} V (${nf(R.Ifbn, 2)} mA)`], ["VDD pelas espiras", `${nf(R.VDD, 2)} V`]]);
-  tabela([{ t: "Diodo", w: 40 }, { t: "Vo pelas espiras", w: 46, a: "r" }, { t: "Vrev", w: 46, a: "r" }, { t: "Vrrm mín.", w: 50, a: "r" }],
-    [...R.out.map((o) => [o.nome, `${nf(o.Vo, 2)} V`, `${nf(o.Vrev, 0)} V`, `${nf(o.VrrmMin, 0)} V`]),
-      [S.aux.nome, `${nf(R.VDD, 2)} V`, `${nf(R.VrevAux, 0)} V`, `${nf(S.par.kdio * R.VrevAux, 0)} V`]]);
+  const iDio = (d) => [`${nf(d.med, 3)} A`, `${nf(d.pk, 2)} A`, `${nf(d.rms, 2)} A`, `${nf(d.P, 3)} W`];
+  tabela([{ t: "Diodo", w: 22 }, { t: "Vo espiras", w: 24, a: "r" }, { t: "Vrev", w: 20, a: "r" }, { t: "Vrrm mín.", w: 22, a: "r" }, { t: "I média", w: 24, a: "r" }, { t: "I pico", w: 22, a: "r" }, { t: "I rms", w: 22, a: "r" }, { t: "P ≈ Vf·I", w: 26, a: "r" }],
+    [...R.out.map((o) => [o.nome, `${nf(o.Vo, 2)} V`, `${nf(o.Vrev, 0)} V`, `${nf(o.VrrmMin, 0)} V`, ...iDio(o.dio)]),
+      [S.aux.nome, `${nf(R.VDD, 2)} V`, `${nf(R.VrevAux, 0)} V`, `${nf(S.par.kdio * R.VrevAux, 0)} V`, ...iDio(R.dioAux)]]);
+  texto(`Correntes dos diodos: pico e rms no pior caso da faixa de Vin, carga plena; média = corrente da saída. Diodo de bloqueio do grampo: pico = Ipk do primário (${nf(R.pior.Ipk, 2)} A).`, { color: MUT, size: 7.8 });
   tabela([{ t: "Capacitor", w: 24 }, { t: "Escolhido", w: 38, a: "r" }, { t: "Ripple C + ESR", w: 44, a: "r" }, { t: "Máx.", w: 20, a: "r" }, { t: "I rms", w: 22, a: "r" }, { t: "C mín. (ESR esc.)", w: 34, a: "r" }],
     R.out.map((o) => [`Cout ${o.nome}`, `${nf(o.C, 0)} µF / ${nf(o.ESR, 0)} mΩ`, `${nf(o.rippleC, 0)} + ${nf(o.rippleESR, 0)} = ${nf(o.ripple, 0)} mV`, `${nf(o.dVspec, 0)} mV`, `${nf(o.iac, 2)} A`, isFinite(o.Cmin) ? `${nf(o.Cmin, 1)} µF` : "—"]));
 
@@ -1942,6 +2017,8 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
         campoG("ΔT máx.", "mag.dT", "°C"), campoG("Tol. espiras", "mag.tol", "%", { dica: "Vale para todos os secundários e o auxiliar" }),
         campoG("Fios em paralelo", "mag.npMax"), campoG("Fios candidatos", "mag.K", "", { dica: "Candidatos de fio por enrolamento" }),
         campoG("AWG mín.", "mag.awgMin"), campoG("AWG máx.", "mag.awgMax"),
+        h("label", { class: "fld ff", title: "Lista dos AWGs que há para enrolar, como 22-29, 34, 37. Vazio: todos de AWG mín. a AWG máx. Com lista, a faixa pedida à MagAPI vai do menor ao maior da lista e os fios fora dela são trocados pelos da lista (cada troca é reavaliada na MagAPI)." },
+          h("span", { class: "fl" }, "AWGs disponíveis"), h("input", { type: "text", placeholder: "todos da faixa", value: S.mag.awgs || "", onchange: (e) => { S.mag.awgs = e.target.value.trim(); salvarLocal(); } })),
         campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
         campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
       h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
@@ -1984,9 +2061,12 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
           ["R_start / partida / dissipação", `${fx(Rx.Rst, 0)} kΩ / ${isFinite(Rx.tst) ? fx(Rx.tst, 2) + " s" : "não parte"} / ${fx(Rx.Pst, 3)} W`], ["TVS / V_C estimado", `${Rx.tvs ? Rx.tvs.nome : "—"} / ${fx(Rx.Vc, 0)} V`],
           ["Tensão máx. na chave", fx(Rx.Vsw, 0) + " V"], ["Diodo de bloqueio (Vrrm mín.)", fx(1.2 * (Sx.entrada.Vmax + Rx.Vor), 0) + " V"]]),
         h("h3", {}, "Diodos"),
-        h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("Vo (espiras)", 1), th("Vrev", 1), th("Vrrm mín.", 1))),
-          h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, fx(q.Vo, 2) + " V"), h("td", { class: "n" }, fx(q.Vrev, 0) + " V"), h("td", { class: "n" }, fx(q.VrrmMin, 0) + " V"))),
-            h("tr", {}, h("td", {}, Sx.aux.nome), h("td", { class: "n" }, fx(Rx.VDD, 2) + " V"), h("td", { class: "n" }, fx(Rx.VrevAux, 0) + " V"), h("td", { class: "n" }, fx(Sx.par.kdio * Rx.VrevAux, 0) + " V"))))),
+        h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("Vo (espiras)", 1), th("Vrev", 1), th("Vrrm mín.", 1), th("I média", 1), th("I pico", 1), th("I rms", 1), th("P ≈ Vf·I", 1))),
+          h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, fx(q.Vo, 2) + " V"), h("td", { class: "n" }, fx(q.Vrev, 0) + " V"), h("td", { class: "n" }, fx(q.VrrmMin, 0) + " V"),
+            h("td", { class: "n" }, fx(q.dio.med, 3) + " A"), h("td", { class: "n" }, fx(q.dio.pk, 2) + " A"), h("td", { class: "n" }, fx(q.dio.rms, 2) + " A"), h("td", { class: "n" }, fx(q.dio.P, 3) + " W"))),
+            h("tr", {}, h("td", {}, Sx.aux.nome), h("td", { class: "n" }, fx(Rx.VDD, 2) + " V"), h("td", { class: "n" }, fx(Rx.VrevAux, 0) + " V"), h("td", { class: "n" }, fx(Sx.par.kdio * Rx.VrevAux, 0) + " V"),
+              h("td", { class: "n" }, fx(Rx.dioAux.med, 3) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.pk, 2) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.rms, 2) + " A"), h("td", { class: "n" }, fx(Rx.dioAux.P, 3) + " W")))),
+        h("p", { class: "muted", style: "margin-top:6px" }, "Corrente de pico e rms dos diodos no pior caso da faixa de Vin, com carga plena; média = corrente da saída. Diodo de bloqueio do grampo: pico = Ipk do primário (" + fx(Rx.pior.Ipk, 2) + " A).")),
       h("div", { class: "card" }, h("h2", {}, "Capacitores de saída"),
         h("table", {}, h("thead", {}, h("tr", {}, th("Saída"), th("C / ESR", 1), th("Ripple C + ESR", 1), th("Máx.", 1), th("I rms", 1))),
           h("tbody", {}, Rx.out.map((q) => h("tr", {}, h("td", {}, q.nome), h("td", { class: "n" }, `${fx(q.C, 0)} µF / ${fx(q.ESR, 0)} mΩ`),
@@ -2028,10 +2108,11 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
     if (b) b.disabled = true; magMsg = "Consultando a MagAPI…"; const e0 = $("#magMsg"); if (e0) e0.textContent = magMsg;
     try {
       const Rb = FLY.projetar(S, { ...S.manual, espiras: null, mag: null });
-      const r = await MAG.otimizar(FLY.entradasMag(S, Rb), { max: S.mag.maxProj });
+      const disp = FLY.awgsDisp(S.mag.awgs);
+      const r = await MAG.otimizarDisp(FLY.entradasMag(S, Rb), { max: S.mag.maxProj }, disp, S.mag.J, S.mag.npMax);
       if (!r.ok) throw new Error(r.erro || "erro na MagAPI");
       magLista = r.projetos || [];
-      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s; clique para trocar.`;
+      magMsg = !r.viaveis ? (magLista.length ? `Nenhum viável; ${magLista.length} mais próximos (violam ΔT ou dispersão).` : disp.length ? `Nenhum magnético viável só com os AWGs disponíveis (${r.viaveisFaixa || 0} viáveis com a faixa toda).` : "Nenhum magnético viável.") : `${r.viaveis} viáveis em ${fx(r.tempo_s, 1)} s${r.trocados ? ` (${r.trocados} com os fios trocados pelos disponíveis)` : ""}; clique para trocar.`;
       if (!r.viaveis) magMsg += " Descartes: " + Object.entries(r.descartes || {}).map(([k, v]) => `${k} ${v}`).join(", ");
       if (r.viaveis && magLista.length && !r.proximos) { S.manual.magFalha = null; escolherMag(magLista.find((m) => comMag(m).R.ok) || magLista[0]); }
       else { S.manual.magFalha = magLista.length ? "nenhum viável (há próximos)" : "nenhum viável"; mudou(); }
@@ -2225,7 +2306,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       const eta = i ? ((Date.now() - t0) / i) * (lista.length - i) / 1000 : 0;
       prog(i / lista.length, `Magnético ${i + 1}/${lista.length}: ${g.ci}, N1 ${fx(g.N1, 2)}, Lp ${g.Lp} µH${i ? ` · faltam ~${Math.ceil(eta)} s` : ""} · ${OT.cand.length} candidatos`);
       try {
-        const r = await MAG.otimizar(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto });
+        const r = await MAG.otimizarDisp(FLY.entradasMag({ ...S, ci: g.ci }, g.vars[0].R), { max: o.magPorPonto }, FLY.awgsDisp(S.mag.awgs), S.mag.J, S.mag.npMax);
         const D = OT.diag; D.pontos++;
         if (!r.ok) { OT.falhas++; continue; }
         if (r.proximos || !(r.projetos || []).some((m) => m.viavel)) { D.semMag++; Object.entries(r.descartes || {}).forEach(([k, v]) => (D.descartes[k] = (D.descartes[k] || 0) + v)); continue; }

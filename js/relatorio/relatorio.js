@@ -139,9 +139,11 @@ function montaRelatorio(S, R) {
   pares([["Corrente no OCP", `${nf(R.Iocp, 3)} A`], ["Margem até o OCP", `${nf(R.margOcp * 100, 0)} %`], ["Corrente do CC (ref. saída 1)", R.Icc ? `${nf(R.Icc, 2)} A` : "pino CC"],
     ["Vo1 pelo divisor do FB", `${nf(R.Vo1fb, 2)} V`], ["Partida em Vin mín.", isFinite(R.tst) ? `${nf(R.tst, 2)} s` : "não parte"], ["Dissipação em R_start", `${nf(R.Pst, 3)} W`],
     ["Grampeamento estimado V_C", `${nf(R.Vc, 0)} V`], ["Tensão máx. na chave", `${nf(R.Vsw, 0)} V`], ["Tensão no FB na condução", `${nf(R.Vfbn, 1)} V (${nf(R.Ifbn, 2)} mA)`], ["VDD pelas espiras", `${nf(R.VDD, 2)} V`]]);
-  tabela([{ t: "Diodo", w: 40 }, { t: "Vo pelas espiras", w: 46, a: "r" }, { t: "Vrev", w: 46, a: "r" }, { t: "Vrrm mín.", w: 50, a: "r" }],
-    [...R.out.map((o) => [o.nome, `${nf(o.Vo, 2)} V`, `${nf(o.Vrev, 0)} V`, `${nf(o.VrrmMin, 0)} V`]),
-      [S.aux.nome, `${nf(R.VDD, 2)} V`, `${nf(R.VrevAux, 0)} V`, `${nf(S.par.kdio * R.VrevAux, 0)} V`]]);
+  const iDio = (d) => [`${nf(d.med, 3)} A`, `${nf(d.pk, 2)} A`, `${nf(d.rms, 2)} A`, `${nf(d.P, 3)} W`];
+  tabela([{ t: "Diodo", w: 22 }, { t: "Vo espiras", w: 24, a: "r" }, { t: "Vrev", w: 20, a: "r" }, { t: "Vrrm mín.", w: 22, a: "r" }, { t: "I média", w: 24, a: "r" }, { t: "I pico", w: 22, a: "r" }, { t: "I rms", w: 22, a: "r" }, { t: "P ≈ Vf·I", w: 26, a: "r" }],
+    [...R.out.map((o) => [o.nome, `${nf(o.Vo, 2)} V`, `${nf(o.Vrev, 0)} V`, `${nf(o.VrrmMin, 0)} V`, ...iDio(o.dio)]),
+      [S.aux.nome, `${nf(R.VDD, 2)} V`, `${nf(R.VrevAux, 0)} V`, `${nf(S.par.kdio * R.VrevAux, 0)} V`, ...iDio(R.dioAux)]]);
+  texto(`Correntes dos diodos: pico e rms no pior caso da faixa de Vin, carga plena; média = corrente da saída. Diodo de bloqueio do grampo: pico = Ipk do primário (${nf(R.pior.Ipk, 2)} A).`, { color: MUT, size: 7.8 });
   tabela([{ t: "Capacitor", w: 24 }, { t: "Escolhido", w: 38, a: "r" }, { t: "Ripple C + ESR", w: 44, a: "r" }, { t: "Máx.", w: 20, a: "r" }, { t: "I rms", w: 22, a: "r" }, { t: "C mín. (ESR esc.)", w: 34, a: "r" }],
     R.out.map((o) => [`Cout ${o.nome}`, `${nf(o.C, 0)} µF / ${nf(o.ESR, 0)} mΩ`, `${nf(o.rippleC, 0)} + ${nf(o.rippleESR, 0)} = ${nf(o.ripple, 0)} mV`, `${nf(o.dVspec, 0)} mV`, `${nf(o.iac, 2)} A`, isFinite(o.Cmin) ? `${nf(o.Cmin, 1)} µF` : "—"]));
 
