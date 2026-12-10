@@ -205,6 +205,7 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .menu-ex button:hover{background:var(--sel)}
 /* aba Sobre: versão e data, no fim */
 #p-about .versao{margin-top:22px;font-size:12px;color:var(--mut)}
+#p-about .changelog{font-size:13px;padding-left:18px} #p-about .changelog li{margin:3px 0}
 /* aba Sobre: aviso */
 #p-about .aviso{background:#fff7e6;border:1px solid #f3d39b;border-radius:7px;padding:4px 14px}
 #p-about .aviso p,#p-about .aviso li{color:#4a3b17}
@@ -571,7 +572,7 @@ const FLY_DEF = {
   tvsLib: JSON.parse(JSON.stringify(TVS)),
   par: { Cd: 100, kder: 0.9, kcs: 0.9, kccm: 1.15, ocpMin: 0.1, ocpMax: 0.35, Rlo: 10, Cvdd: 4.7, tst: 1, klk: 1, fsAlvo: 75, kvrwm: 1.3, kdio: 1.3, kPd: 0.5, tauC: 20 },
   manual: { N1: 3.1739, Lp: 600, Rcs: 0.47, Rhi: 69.8, Rst: 1000, tvs: "SMAJ120A", espiras: null, mag: null },
-  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, awgs: "", litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
+  mag: { url: "https://duarterr.github.io/Inductor_Design/", cores: ["EFD15/8/5", "EFD20/10/7"], mats: ["N87", "PC95"], Bmax: 0.3, J: 10, dT: 50, LlkMax: 2, gapMax: 2.5, tol: 2, npMax: 3, K: 4, awgMin: 24, awgMax: 42, awgs: "", ligExt: true, litz: false, tiw: false, T: 100, Tcore: 90, NH: 15, maxProj: 10 },
   otim: {
     N1: { min: 2.4, max: 4.0, passo: 0.2 }, Lp: { min: 200, max: 1000, passo: 50 }, tvs: TVS.map((t) => t.nome), cis: ["GP8632SG"], auto: true, fsMin: 40,
     magPorPonto: 3, maxPontos: 120,
@@ -808,6 +809,15 @@ const FLY = (() => {
     return [...s].sort((x, y) => x - y);
   }
 
+  // pinos livres a mais no carretel que o arranjo pede: cada parte cortada (P/2*) termina num pino,
+  //  então um enrolamento cortado em n partes pede n − 1 pinos além dos dois dele; ramos em paralelo
+  //  (P‖2) usam os mesmos dois pinos
+  function pinosExtra(arranjo) {
+    const n = {};
+    String(arranjo || "").split("\u00b7").map((t) => t.trim()).forEach((t) => { const m = t.match(/^(.+?)(?:\/\d+)?\*$/); if (m) n[m[1]] = (n[m[1]] || 0) + 1; });
+    return Object.values(n).reduce((a, c) => a + c - 1, 0);
+  }
+
   // entradas da MagAPI (mesmo formato do .json do otimizador de magnéticos)
   function entradasMag(S, R, extra = {}) {
     const m = S.mag, so = S.saidas, a = S.aux;
@@ -829,7 +839,7 @@ const FLY = (() => {
       op: { f: +(R.lo.fs / 1e3).toFixed(2), L: +R.x.Lp, T: m.T, Tcore: m.Tcore, NH: m.NH, fluxo: "corrente", V: S.entrada.Vmin, formaV: "quad2" },
       wind,
       tgt: { Bmax: m.Bmax, J: m.J, dT: m.dT, Llk: m.LlkMax, LlkReq: false, gapMax: m.gapMax },
-      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
+      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, ligExt: m.ligExt !== false, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
       ...(extra.mag ? restringir(extra.mag, wind) : {}),
@@ -847,7 +857,7 @@ const FLY = (() => {
     };
   }
 
-  return { ponto, projetar, mapa, entradasMag, awgsDisp, lpSugerida, cargas, ci };
+  return { ponto, projetar, mapa, entradasMag, awgsDisp, pinosExtra, lpSugerida, cargas, ci };
 })();
 if (typeof module !== "undefined") module.exports = FLY;
 
@@ -1601,7 +1611,7 @@ function montaRelatorio(S, R) {
   if (mg && mg.magnetico) {
     secao("Magnético (otimizador de magnéticos GEDRE)");
     const m = mg.magnetico;
-    pares([["Núcleo / material", `${m.nucleo} / ${m.material}`], ["Espiras", (m.N || []).join(" : ")], ["Arranjo", m.arranjo || "—"], ["Entreferro", `${nf(mg.entreferro_mm, 2)} mm`],
+    pares([["Núcleo / material", `${m.nucleo} / ${m.material}`], ["Espiras", (m.N || []).join(" : ")], ["Arranjo", (m.arranjo || "—") + (FLY.pinosExtra(m.arranjo) ? ` (+${FLY.pinosExtra(m.arranjo)} pino(s) livre(s) no carretel)` : "")], ["Entreferro", `${nf(mg.entreferro_mm, 2)} mm`],
       ["B pico", `${nf(mg.Bpk_T, 3)} T`], ["Perdas cobre + núcleo", `${nf(mg.Pcu_W, 3)} + ${nf(mg.Pnucleo_W, 3)} W`], ["Elevação de temperatura", `${nf(mg.dT_C, 0)} °C`], ["Dispersão", `${nf(mg.Llk_uH, 2)} µH (${nf(mg.Llk_pct, 2)} %)`],
       ["Ocupação da janela", `${nf(mg.ocupacao * 100, 0)} %`], ["Volume / área na placa", `${nf(mg.volume_cm3, 2)} cm³ / ${nf(mg.area_placa_cm2, 2)} cm²`]]);
     if (mg.enrolamentos) tabela([{ t: "Enrolamento", w: 34 }, { t: "N", w: 16, a: "r" }, { t: "Fio", w: 46 }, { t: "Irms (A)", w: 22, a: "r" }, { t: "J (A/mm²)", w: 22, a: "r" }, { t: "Camadas", w: 20, a: "r" }, { t: "Pcu (W)", w: 22, a: "r" }],
@@ -1653,9 +1663,33 @@ function montaRelatorio(S, R) {
 
 </script>
 <script>/* js/versao.js */
-// Versão da página (mostrada no rodapé)
-const FLY_VERSAO = { versao: "1.3", data: "2026-12-03" };
-window.addEventListener("DOMContentLoaded", () => { const e = document.getElementById("ver_"); if (e) e.textContent = `versão ${FLY_VERSAO.versao} · ${FLY_VERSAO.data}`; });
+// Gerado pelo gancho ferramentas/hooks/pre-commit a cada commit: não edite à mão
+// (para mudar MAIOR.MENOR, troque "base" aqui; o último número é o total de commits).
+const FLY_VERSAO = { base: "1.3", versao: "1.3.8", data: "2026-12-10" };
+
+</script>
+<script>/* js/changelog.js */
+// Histórico de versões, mostrado no fim da aba Sobre (mais nova primeiro).
+// Versão = MAIOR.MENOR.(nº do commit), a mesma de js/versao.js; uma entrada por commit, escrita a partir
+// da mensagem do commit. Ao fazer um commit, acrescente a entrada dele no topo (o gancho
+// ferramentas/hooks/pre-commit avisa quando falta a da versão que está sendo criada).
+const CHANGELOG = [
+  { v: "1.3.8", data: "2026-12-10",
+    t: "Opção \"Ligar partes nos pinos\" (opt.ligExt da MagAPI 1.0.26): a busca do magnético também testa partes cortadas (P/2*) e ramos em paralelo (P‖2); a página e o relatório avisam quantos pinos livres a mais o arranjo pede. Histórico de versões na aba Sobre, com a versão atualizada a cada commit" },
+  { v: "1.3.7", data: "2026-12-04",
+    t: "Correntes nos diodos (média, pico, rms e perda) na página e no relatório; campo \"AWGs disponíveis\", enviado à MagAPI em opt.awgs, com troca dos fios fora da lista quando a MagAPI é antiga" },
+  { v: "1.3.6", data: "2026-12-03", t: "Esquema: terra e rótulos GND das saídas" },
+  { v: "1.3.5", data: "2026-12-03",
+    t: "\"Abrir no otimizador de magnéticos\" (projeto manual, resultado ótimo e Resumo): abre o otimizador e envia as entradas e o magnético escolhido, restringindo a busca a ele" },
+  { v: "1.3.4", data: "2026-12-03",
+    t: "Otimização: pontos cuja área-produto não cabe em nenhum núcleo marcado não vão à MagAPI" },
+  { v: "1.3.3", data: "2026-12-03",
+    t: "Esquema: rede VCCA no pino VDD do CI e posição do R_START; erros mostrados na tela em vez de página em branco" },
+  { v: "1.3.2", data: "2026-12-03",
+    t: "Esquema elétrico com os valores do projeto no Resumo e no relatório; projeto sem magnético calculado não é dado como aprovado" },
+  { v: "1.3.1", data: "2026-12-03",
+    t: "Projeto de flyback PSR: página de projeto manual e otimizado com a MagAPI" },
+];
 
 </script>
 <script>/* js/ui/interface.js */
@@ -2021,7 +2055,8 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
           h("span", { class: "fl" }, "AWGs disponíveis"), h("input", { type: "text", placeholder: "todos da faixa", value: S.mag.awgs || "", onchange: (e) => { S.mag.awgs = e.target.value.trim(); salvarLocal(); } })),
         campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
         campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
-      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
+      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw"),
+        h("span", { title: "Também testa arranjos ligados nos pinos do carretel: partes cortadas (P/2* S P/2*, cada corte pede um pino livre a mais) e ramos em paralelo no mesmo par de pinos (P‖2 S P‖2). Desligado: só fio contínuo." }, caixa("Ligar partes nos pinos (P/2*, P‖2)", "mag.ligExt"))));
   }
   function renderEsq() {
     const col = $("#esq"); if (!col) return;
@@ -2076,11 +2111,13 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
         kv([["Magnético", isFinite(Rx.Pmag) ? fx(Rx.Pmag, 3) + " W" : "—"], [`Grampo TVS (Llk ${fx(Rx.Llk, 2)} µH)`, fx(Rx.Ptvs, 3) + " W"], ["Chave: condução", fx(Rx.Pcond, 3) + " W"], ["Chave: capacitiva no vale", fx(Rx.Pcap, 3) + " W"], ["Rcs", fx(Rx.Prcs, 3) + " W"],
           [h("b", {}, "Soma (critério de perdas)"), h("b", {}, fx(Rx.Pperdas, 3) + " W")], ["Diodos de saída e aux", fx(Rx.Pdio, 3) + " W"], ["CI e R_start", fx(Rx.cargas.Pic + Rx.Pst, 3) + " W"], [h("b", {}, "η estimado"), h("b", {}, fx(Rx.etaEst * 100, 1) + " %")]])));
   }
+  // aviso de pinos livres a mais no carretel (arranjo com partes cortadas, P/2*)
+  function pinosTxt(arr) { const n = FLY.pinosExtra(arr); return n ? ` (+${n} pino${n > 1 ? "s" : ""} livre${n > 1 ? "s" : ""} no carretel)` : ""; }
   function magResumo(m) {
     const mg = m.magnetico || {};
     const kv = (pares) => h("div", { class: "kv" }, pares.flatMap(([a, b]) => [h("div", {}, a), h("div", {}, b)]));
     return h("div", {},
-      kv([["Núcleo / material", `${mg.nucleo} / ${mg.material}`], ["Espiras", (mg.N || []).join(" : ")], ["Arranjo", mg.arranjo || "—"], ["Fios", (m.enrolamentos || []).map((e) => e.fio).join(" | ")],
+      kv([["Núcleo / material", `${mg.nucleo} / ${mg.material}`], ["Espiras", (mg.N || []).join(" : ")], ["Arranjo", (mg.arranjo || "—") + pinosTxt(mg.arranjo)], ["Fios", (m.enrolamentos || []).map((e) => e.fio).join(" | ")],
         ["B pico / entreferro", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm`], ["Perdas cobre + núcleo", `${fx(m.Pcu_W, 3)} + ${fx(m.Pnucleo_W, 3)} W`], ["ΔT / ocupação", `${fx(m.dT_C, 0)} °C / ${fx(m.ocupacao * 100, 0)} %`],
         ["Dispersão", `${fx(m.Llk_uH, 2)} µH (${fx(m.Llk_pct, 2)} %)`], ["Volume / área na placa", `${fx(m.volume_cm3, 2)} cm³ / ${fx(m.area_placa_cm2, 2)} cm²`], ["J máx.", fx(Math.max(...(m.enrolamentos || []).map((e) => e.J_A_mm2 || 0)), 1) + " A/mm²"]]),
       (m.alertas || []).length ? h("div", { class: "aviso" }, m.alertas.join(" · ")) : null);
@@ -2358,7 +2395,7 @@ window.addEventListener("DOMContentLoaded", () => { const e = document.getElemen
       h("div", { class: "detg", style: `width:${Math.max(300, (tw ? tw.clientWidth : 800) - 24)}px` },
         kv([["CI / TVS", `${R_.ci.nome} / ${R_.tvs ? R_.tvs.nome : "—"}`], ["N1 / Vor", `${fx(R_.N1, 3)} / ${fx(R_.Vor, 1)} V`], ["fs Vin mín. / máx.", `${fx(R_.lo.fs / 1e3, 1)} / ${fx(R_.hi.fs / 1e3, 1)} kHz`], ["Vsw / V_C", `${fx(R_.Vsw, 0)} / ${fx(R_.Vc, 0)} V`]]),
         kv([["Rcs / R_FB / R_start", `${fx(c.x.Rcs, 3)} Ω / ${fx(c.x.Rhi, 1)} kΩ / ${fx(c.x.Rst, 0)} kΩ`], ["Cout", R_.out.map((o) => `${o.nome} ${fx(o.C, 0)} µF ≤${fx(o.ESR, 0)} mΩ`).join(" · ")], ["Vo (espiras)", R_.out.map((o) => fx(o.Vo, 2)).join(" / ") + " V"], ["VDD", fx(R_.VDD, 2) + " V"]]),
-        m ? kv([["Magnético", `${m.magnetico.nucleo} ${m.magnetico.material} · ${m.magnetico.N.join(":")}`], ["Arranjo", m.magnetico.arranjo || "—"], ["Fios", m.enrolamentos.map((e) => e.fio).join(" | ")], ["B / gap / ΔT", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm / ${fx(m.dT_C, 0)} °C`]]) : null,
+        m ? kv([["Magnético", `${m.magnetico.nucleo} ${m.magnetico.material} · ${m.magnetico.N.join(":")}`], ["Arranjo", (m.magnetico.arranjo || "—") + pinosTxt(m.magnetico.arranjo)], ["Fios", m.enrolamentos.map((e) => e.fio).join(" | ")], ["B / gap / ΔT", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm / ${fx(m.dT_C, 0)} °C`]]) : null,
         h("div", { class: "row", style: "justify-content:flex-end;align-self:end" },
           h("button", { class: "b2", onclick: () => abrirAba("res") }, "Abrir resumo"),
           h("button", { class: "b2", title: "Relatório de produção do magnético", onclick: () => { const sx = saida(); abrirNoOtimizador(sx.S, sx.R, `${S.proj.nome} – ótimo #${OT.cand.indexOf(c) + 1}`); } }, "Abrir no otimizador de magnéticos"),
@@ -2558,12 +2595,16 @@ ferramentas/empacotar.py  gera dist/ com um HTML único</pre>`],
     const d = h("div"); d.innerHTML = secs.map(([t, c], i) => `<h2 id="aj${i}">${t}</h2>${c}`).join("");
     pg.appendChild(d);
   }
+  const dtBR = (d) => String(d || "").split("-").reverse().join("/");
   function renderSobre() {
     $("#p-about").innerHTML = `<h2>Projeto de flyback PSR</h2>
 <p>Página do GEDRE (UFSM) para projetar flybacks quase-ressonantes com regulação pelo primário: projeto manual ou otimização da relação de espiras, da indutância, do grampo e do magnético, com o otimizador de magnéticos GEDRE (MagAPI).</p>
 <div class="aviso"><p>Os resultados vêm de modelos analíticos e de dados de catálogo que podem conter erros. Confira os dados dos componentes nos datasheets e valide o projeto em bancada antes de usá-lo.</p></div>
 <p>${IDENT.org}<br>${IDENT.unit}<br>${IDENT.contact}</p>
-<p class="versao">Versão ${typeof FLY_VERSAO !== "undefined" ? FLY_VERSAO.versao + " · " + FLY_VERSAO.data : ""}</p>`;
+<p class="versao">Versão ${typeof FLY_VERSAO !== "undefined" ? FLY_VERSAO.versao + " · " + dtBR(FLY_VERSAO.data) : ""}</p>`;
+    // histórico de versões (js/changelog.js)
+    if (typeof CHANGELOG !== "undefined" && CHANGELOG.length)
+      $("#p-about").append(h("h2", {}, "Histórico de versões"), h("ul", { class: "changelog" }, CHANGELOG.map((e) => h("li", {}, h("b", {}, e.v), h("span", { class: "muted" }, " · " + dtBR(e.data) + " — "), e.t))));
   }
 
   function renderTudo() { renderEsq(); renderDir(true); renderTabelas(); renderVisivel(); }

@@ -360,7 +360,8 @@
           h("span", { class: "fl" }, "AWGs disponíveis"), h("input", { type: "text", placeholder: "todos da faixa", value: S.mag.awgs || "", onchange: (e) => { S.mag.awgs = e.target.value.trim(); salvarLocal(); } })),
         campoG("T cobre", "mag.T", "°C"), campoG("T núcleo", "mag.Tcore", "°C"),
         campoG("Projetos (manual)", "mag.maxProj", "", { dica: "Magnéticos devolvidos no projeto manual" })),
-      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw")));
+      h("div", { class: "row", style: "margin-top:6px;gap:16px" }, caixa("Permitir litz", "mag.litz"), caixa("Permitir TIW nos secundários", "mag.tiw"),
+        h("span", { title: "Também testa arranjos ligados nos pinos do carretel: partes cortadas (P/2* S P/2*, cada corte pede um pino livre a mais) e ramos em paralelo no mesmo par de pinos (P‖2 S P‖2). Desligado: só fio contínuo." }, caixa("Ligar partes nos pinos (P/2*, P‖2)", "mag.ligExt"))));
   }
   function renderEsq() {
     const col = $("#esq"); if (!col) return;
@@ -415,11 +416,13 @@
         kv([["Magnético", isFinite(Rx.Pmag) ? fx(Rx.Pmag, 3) + " W" : "—"], [`Grampo TVS (Llk ${fx(Rx.Llk, 2)} µH)`, fx(Rx.Ptvs, 3) + " W"], ["Chave: condução", fx(Rx.Pcond, 3) + " W"], ["Chave: capacitiva no vale", fx(Rx.Pcap, 3) + " W"], ["Rcs", fx(Rx.Prcs, 3) + " W"],
           [h("b", {}, "Soma (critério de perdas)"), h("b", {}, fx(Rx.Pperdas, 3) + " W")], ["Diodos de saída e aux", fx(Rx.Pdio, 3) + " W"], ["CI e R_start", fx(Rx.cargas.Pic + Rx.Pst, 3) + " W"], [h("b", {}, "η estimado"), h("b", {}, fx(Rx.etaEst * 100, 1) + " %")]])));
   }
+  // aviso de pinos livres a mais no carretel (arranjo com partes cortadas, P/2*)
+  function pinosTxt(arr) { const n = FLY.pinosExtra(arr); return n ? ` (+${n} pino${n > 1 ? "s" : ""} livre${n > 1 ? "s" : ""} no carretel)` : ""; }
   function magResumo(m) {
     const mg = m.magnetico || {};
     const kv = (pares) => h("div", { class: "kv" }, pares.flatMap(([a, b]) => [h("div", {}, a), h("div", {}, b)]));
     return h("div", {},
-      kv([["Núcleo / material", `${mg.nucleo} / ${mg.material}`], ["Espiras", (mg.N || []).join(" : ")], ["Arranjo", mg.arranjo || "—"], ["Fios", (m.enrolamentos || []).map((e) => e.fio).join(" | ")],
+      kv([["Núcleo / material", `${mg.nucleo} / ${mg.material}`], ["Espiras", (mg.N || []).join(" : ")], ["Arranjo", (mg.arranjo || "—") + pinosTxt(mg.arranjo)], ["Fios", (m.enrolamentos || []).map((e) => e.fio).join(" | ")],
         ["B pico / entreferro", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm`], ["Perdas cobre + núcleo", `${fx(m.Pcu_W, 3)} + ${fx(m.Pnucleo_W, 3)} W`], ["ΔT / ocupação", `${fx(m.dT_C, 0)} °C / ${fx(m.ocupacao * 100, 0)} %`],
         ["Dispersão", `${fx(m.Llk_uH, 2)} µH (${fx(m.Llk_pct, 2)} %)`], ["Volume / área na placa", `${fx(m.volume_cm3, 2)} cm³ / ${fx(m.area_placa_cm2, 2)} cm²`], ["J máx.", fx(Math.max(...(m.enrolamentos || []).map((e) => e.J_A_mm2 || 0)), 1) + " A/mm²"]]),
       (m.alertas || []).length ? h("div", { class: "aviso" }, m.alertas.join(" · ")) : null);
@@ -697,7 +700,7 @@
       h("div", { class: "detg", style: `width:${Math.max(300, (tw ? tw.clientWidth : 800) - 24)}px` },
         kv([["CI / TVS", `${R_.ci.nome} / ${R_.tvs ? R_.tvs.nome : "—"}`], ["N1 / Vor", `${fx(R_.N1, 3)} / ${fx(R_.Vor, 1)} V`], ["fs Vin mín. / máx.", `${fx(R_.lo.fs / 1e3, 1)} / ${fx(R_.hi.fs / 1e3, 1)} kHz`], ["Vsw / V_C", `${fx(R_.Vsw, 0)} / ${fx(R_.Vc, 0)} V`]]),
         kv([["Rcs / R_FB / R_start", `${fx(c.x.Rcs, 3)} Ω / ${fx(c.x.Rhi, 1)} kΩ / ${fx(c.x.Rst, 0)} kΩ`], ["Cout", R_.out.map((o) => `${o.nome} ${fx(o.C, 0)} µF ≤${fx(o.ESR, 0)} mΩ`).join(" · ")], ["Vo (espiras)", R_.out.map((o) => fx(o.Vo, 2)).join(" / ") + " V"], ["VDD", fx(R_.VDD, 2) + " V"]]),
-        m ? kv([["Magnético", `${m.magnetico.nucleo} ${m.magnetico.material} · ${m.magnetico.N.join(":")}`], ["Arranjo", m.magnetico.arranjo || "—"], ["Fios", m.enrolamentos.map((e) => e.fio).join(" | ")], ["B / gap / ΔT", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm / ${fx(m.dT_C, 0)} °C`]]) : null,
+        m ? kv([["Magnético", `${m.magnetico.nucleo} ${m.magnetico.material} · ${m.magnetico.N.join(":")}`], ["Arranjo", (m.magnetico.arranjo || "—") + pinosTxt(m.magnetico.arranjo)], ["Fios", m.enrolamentos.map((e) => e.fio).join(" | ")], ["B / gap / ΔT", `${fx(m.Bpk_T, 3)} T / ${fx(m.entreferro_mm, 2)} mm / ${fx(m.dT_C, 0)} °C`]]) : null,
         h("div", { class: "row", style: "justify-content:flex-end;align-self:end" },
           h("button", { class: "b2", onclick: () => abrirAba("res") }, "Abrir resumo"),
           h("button", { class: "b2", title: "Relatório de produção do magnético", onclick: () => { const sx = saida(); abrirNoOtimizador(sx.S, sx.R, `${S.proj.nome} – ótimo #${OT.cand.indexOf(c) + 1}`); } }, "Abrir no otimizador de magnéticos"),
@@ -897,12 +900,16 @@ ferramentas/empacotar.py  gera dist/ com um HTML único</pre>`],
     const d = h("div"); d.innerHTML = secs.map(([t, c], i) => `<h2 id="aj${i}">${t}</h2>${c}`).join("");
     pg.appendChild(d);
   }
+  const dtBR = (d) => String(d || "").split("-").reverse().join("/");
   function renderSobre() {
     $("#p-about").innerHTML = `<h2>Projeto de flyback PSR</h2>
 <p>Página do GEDRE (UFSM) para projetar flybacks quase-ressonantes com regulação pelo primário: projeto manual ou otimização da relação de espiras, da indutância, do grampo e do magnético, com o otimizador de magnéticos GEDRE (MagAPI).</p>
 <div class="aviso"><p>Os resultados vêm de modelos analíticos e de dados de catálogo que podem conter erros. Confira os dados dos componentes nos datasheets e valide o projeto em bancada antes de usá-lo.</p></div>
 <p>${IDENT.org}<br>${IDENT.unit}<br>${IDENT.contact}</p>
-<p class="versao">Versão ${typeof FLY_VERSAO !== "undefined" ? FLY_VERSAO.versao + " · " + FLY_VERSAO.data : ""}</p>`;
+<p class="versao">Versão ${typeof FLY_VERSAO !== "undefined" ? FLY_VERSAO.versao + " · " + dtBR(FLY_VERSAO.data) : ""}</p>`;
+    // histórico de versões (js/changelog.js)
+    if (typeof CHANGELOG !== "undefined" && CHANGELOG.length)
+      $("#p-about").append(h("h2", {}, "Histórico de versões"), h("ul", { class: "changelog" }, CHANGELOG.map((e) => h("li", {}, h("b", {}, e.v), h("span", { class: "muted" }, " · " + dtBR(e.data) + " — "), e.t))));
   }
 
   function renderTudo() { renderEsq(); renderDir(true); renderTabelas(); renderVisivel(); }

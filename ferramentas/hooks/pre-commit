@@ -1,0 +1,21 @@
+#!/bin/sh
+# Atualiza js/versao.js a cada commit: versão = MAIOR.MENOR.(nº de commits, contando este) e data de hoje,
+# e refaz dist/Projeto_Flyback_PSR.html para levar a versão nova.
+# Ativar uma vez por clone:  git config core.hooksPath ferramentas/hooks
+ARQ="js/versao.js"
+BASE=$(sed -n 's/.*base: "\([0-9]*\.[0-9]*\)".*/\1/p' "$ARQ" 2>/dev/null)
+[ -n "$BASE" ] || BASE="1.3"
+N=$(( $(git rev-list --count HEAD 2>/dev/null || echo 0) + 1 ))
+DATA=$(date +%Y-%m-%d)
+cat > "$ARQ" <<FIM
+// Gerado pelo gancho ferramentas/hooks/pre-commit a cada commit: não edite à mão
+// (para mudar MAIOR.MENOR, troque "base" aqui; o último número é o total de commits).
+const FLY_VERSAO = { base: "$BASE", versao: "$BASE.$N", data: "$DATA" };
+FIM
+git add "$ARQ"
+# página única com a versão nova
+PY=$(command -v python || command -v python3 || command -v py)
+if [ -n "$PY" ] && "$PY" ferramentas/empacotar.py >/dev/null; then git add dist/Projeto_Flyback_PSR.html; else echo "aviso: dist/Projeto_Flyback_PSR.html não foi refeito (python ferramentas/empacotar.py)" >&2; fi
+# histórico de versões (js/changelog.js): só avisa se falta a entrada desta versão
+grep -q "v: \"$BASE.$N\"" js/changelog.js 2>/dev/null || echo "aviso: js/changelog.js sem a entrada da versão $BASE.$N (aba Sobre)" >&2
+exit 0

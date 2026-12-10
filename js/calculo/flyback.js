@@ -224,6 +224,15 @@ const FLY = (() => {
     return [...s].sort((x, y) => x - y);
   }
 
+  // pinos livres a mais no carretel que o arranjo pede: cada parte cortada (P/2*) termina num pino,
+  //  então um enrolamento cortado em n partes pede n − 1 pinos além dos dois dele; ramos em paralelo
+  //  (P‖2) usam os mesmos dois pinos
+  function pinosExtra(arranjo) {
+    const n = {};
+    String(arranjo || "").split("\u00b7").map((t) => t.trim()).forEach((t) => { const m = t.match(/^(.+?)(?:\/\d+)?\*$/); if (m) n[m[1]] = (n[m[1]] || 0) + 1; });
+    return Object.values(n).reduce((a, c) => a + c - 1, 0);
+  }
+
   // entradas da MagAPI (mesmo formato do .json do otimizador de magnéticos)
   function entradasMag(S, R, extra = {}) {
     const m = S.mag, so = S.saidas, a = S.aux;
@@ -245,7 +254,7 @@ const FLY = (() => {
       op: { f: +(R.lo.fs / 1e3).toFixed(2), L: +R.x.Lp, T: m.T, Tcore: m.Tcore, NH: m.NH, fluxo: "corrente", V: S.entrada.Vmin, formaV: "quad2" },
       wind,
       tgt: { Bmax: m.Bmax, J: m.J, dT: m.dT, Llk: m.LlkMax, LlkReq: false, gapMax: m.gapMax },
-      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
+      opt: { tolS: m.tol, tolA: m.tol, awgMin, awgMax, ...(disp.length ? { awgs: disp } : {}), npMax: m.npMax, ligExt: m.ligExt !== false, K: m.K, ...(m.litz ? {} : { litzSel: [] }), foils: [] },
       weights: { P: Math.max(w.perdas, 0.01), L: 0.5 * w.perdas, M: w.fab, V: w.volume, A: w.area },
       coreSel: m.cores.slice(), matSel: m.mats.slice(),
       ...(extra.mag ? restringir(extra.mag, wind) : {}),
@@ -263,6 +272,6 @@ const FLY = (() => {
     };
   }
 
-  return { ponto, projetar, mapa, entradasMag, awgsDisp, lpSugerida, cargas, ci };
+  return { ponto, projetar, mapa, entradasMag, awgsDisp, pinosExtra, lpSugerida, cargas, ci };
 })();
 if (typeof module !== "undefined") module.exports = FLY;

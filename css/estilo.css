@@ -196,6 +196,7 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .menu-ex button:hover{background:var(--sel)}
 /* aba Sobre: versão e data, no fim */
 #p-about .versao{margin-top:22px;font-size:12px;color:var(--mut)}
+#p-about .changelog{font-size:13px;padding-left:18px} #p-about .changelog li{margin:3px 0}
 /* aba Sobre: aviso */
 #p-about .aviso{background:#fff7e6;border:1px solid #f3d39b;border-radius:7px;padding:4px 14px}
 #p-about .aviso p,#p-about .aviso li{color:#4a3b17}

@@ -126,7 +126,7 @@ function montaRelatorio(S, R) {
   if (mg && mg.magnetico) {
     secao("Magnético (otimizador de magnéticos GEDRE)");
     const m = mg.magnetico;
-    pares([["Núcleo / material", `${m.nucleo} / ${m.material}`], ["Espiras", (m.N || []).join(" : ")], ["Arranjo", m.arranjo || "—"], ["Entreferro", `${nf(mg.entreferro_mm, 2)} mm`],
+    pares([["Núcleo / material", `${m.nucleo} / ${m.material}`], ["Espiras", (m.N || []).join(" : ")], ["Arranjo", (m.arranjo || "—") + (FLY.pinosExtra(m.arranjo) ? ` (+${FLY.pinosExtra(m.arranjo)} pino(s) livre(s) no carretel)` : "")], ["Entreferro", `${nf(mg.entreferro_mm, 2)} mm`],
       ["B pico", `${nf(mg.Bpk_T, 3)} T`], ["Perdas cobre + núcleo", `${nf(mg.Pcu_W, 3)} + ${nf(mg.Pnucleo_W, 3)} W`], ["Elevação de temperatura", `${nf(mg.dT_C, 0)} °C`], ["Dispersão", `${nf(mg.Llk_uH, 2)} µH (${nf(mg.Llk_pct, 2)} %)`],
       ["Ocupação da janela", `${nf(mg.ocupacao * 100, 0)} %`], ["Volume / área na placa", `${nf(mg.volume_cm3, 2)} cm³ / ${nf(mg.area_placa_cm2, 2)} cm²`]]);
     if (mg.enrolamentos) tabela([{ t: "Enrolamento", w: 34 }, { t: "N", w: 16, a: "r" }, { t: "Fio", w: 46 }, { t: "Irms (A)", w: 22, a: "r" }, { t: "J (A/mm²)", w: 22, a: "r" }, { t: "Camadas", w: 20, a: "r" }, { t: "Pcu (W)", w: 22, a: "r" }],

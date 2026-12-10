@@ -7,7 +7,7 @@ Abra `index.html` direto do disco; não precisa de servidor. A MagAPI roda na p�
 ## Uso
 
 1. **Aba Projeto, à esquerda** (igual para o manual e o ótimo): identificação, entrada, saídas (com o ripple máximo de cada uma e os pinos dos enrolamentos), parâmetros e magnético.
-2. **Projeto manual** (aba à direita): escolhas (CI, N1 com o N1 máx., Lp, TVS, resistores, Cout e ESR, cada um com o valor sugerido) e o resultado. "Otimizar magnético" pede os melhores magnéticos à MagAPI e refaz o projeto com as espiras inteiras e a dispersão de cada um. Com "AWGs disponíveis" preenchido (por exemplo `22-29, 34, 37`), a lista vai à MagAPI em `opt.awgs` e a busca só usa esses fios. Com uma MagAPI antiga, que só aceita faixa, os fios fora da lista são trocados pelos da lista e cada troca é reavaliada; só ficam os viáveis.
+2. **Projeto manual** (aba à direita): escolhas (CI, N1 com o N1 máx., Lp, TVS, resistores, Cout e ESR, cada um com o valor sugerido) e o resultado. "Otimizar magnético" pede os melhores magnéticos à MagAPI e refaz o projeto com as espiras inteiras e a dispersão de cada um. Com "AWGs disponíveis" preenchido (por exemplo `22-29, 34, 37`), a lista vai à MagAPI em `opt.awgs` e a busca só usa esses fios. Com uma MagAPI antiga, que só aceita faixa, os fios fora da lista são trocados pelos da lista e cada troca é reavaliada; só ficam os viáveis. "Ligar partes nos pinos" (ligado por padrão) manda `opt.ligExt` e a busca também testa partes cortadas ligadas em pinos livres do carretel (`P/2* S P/2*`) e ramos em paralelo no mesmo par de pinos (`P‖2 S P‖2`). Quando o arranjo escolhido tem partes cortadas, a página e o relatório indicam quantos pinos livres a mais ele pede; desligue a opção se o carretel não tiver pinos sobrando.
 3. **Projeto ótimo** (aba à direita): faixas (mín./máx. automáticos pela região viável; só o passo é escolhido), CIs, TVS e pesos da varredura; varre N1, Lp e os CIs marcados com os TVS marcados, dimensiona resistores e capacitores de saída e pede o magnético de cada ponto à MagAPI. Clicar num resultado o seleciona como projeto de saída, sem mudar o projeto manual; "Copiar para o projeto manual" traz os valores.
 4. **Resumo**: tudo sobre o projeto de saída (manual ou ótimo selecionado), com o esquema elétrico e os valores do projeto (também no relatório).
 5. **Gráficos** e **Relatório**: do projeto de saída.
@@ -39,9 +39,15 @@ js/ui/identidade.js       cores, logo e instituição GEDRE
 js/ui/logo_gedre.js       logo embutido
 js/relatorio/pdf.js       gerador de PDF sem bibliotecas (o do otimizador de magnéticos)
 js/relatorio/relatorio.js relatório de projeto do flyback
-js/versao.js              versão mostrada no rodapé
+js/versao.js              versão (MAIOR.MENOR.nº do commit) e data, geradas pelo gancho de commit
+js/changelog.js           histórico de versões, mostrado no fim da aba Sobre
 ferramentas/empacotar.py  gera dist/Projeto_Flyback_PSR.html (um arquivo só)
+ferramentas/hooks/        gancho pre-commit
 ```
+
+## Versão e histórico
+
+A cada commit, o gancho `ferramentas/hooks/pre-commit` reescreve `js/versao.js` com a versão `MAIOR.MENOR.N` (N = nº de commits, contando o novo) e a data, e refaz `dist/Projeto_Flyback_PSR.html`. Ative uma vez por clone com `git config core.hooksPath ferramentas/hooks`. Para mudar MAIOR.MENOR, troque `base` em `js/versao.js`. Antes de cada commit, acrescente no topo de `js/changelog.js` a entrada da versão nova (o gancho avisa quando falta); ela aparece no fim da aba Sobre.
 
 ## Modelo
 
